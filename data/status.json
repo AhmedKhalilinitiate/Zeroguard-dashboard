@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-28T20:03:50Z",
-  "records": 9198,
+  "generatedAt": "2026-11-29T07:28:47Z",
+  "records": 9695,
   "sources": {
     "kev": {
       "ok": true,
@@ -10,9 +10,9 @@
     "nvd": {
       "ok": false,
       "partial": true,
-      "count": 496,
+      "count": 500,
       "totalResults": 6762,
-      "processed": 5500,
+      "processed": 6000,
       "error": "",
       "pageSize": 125,
       "scope": "Fixed NVD modified window; not historical coverage",
@@ -21,7 +21,7 @@
       "cursor": {
         "start": "2026-11-17T07:25:34.000",
         "end": "2026-11-24T07:25:34.000",
-        "offset": 5500,
+        "offset": 6000,
         "pageSize": 125
       }
     },
@@ -46,20 +46,18 @@
       "scope": "Latest public official CISA CSAF IT advisories"
     },
     "ghsa_npm": {
-      "ok": true,
-      "count": 100,
-      "url": "https://github.com/advisories",
-      "scope": "Published GitHub security advisories for npm"
+      "ok": false,
+      "error": "HTTP Error 403: rate limit exceeded",
+      "url": "https://github.com/advisories"
     },
     "ghsa_composer": {
-      "ok": true,
-      "count": 56,
-      "url": "https://github.com/advisories",
-      "scope": "Published GitHub security advisories for composer"
+      "ok": false,
+      "error": "HTTP Error 403: rate limit exceeded",
+      "url": "https://github.com/advisories"
     },
     "epss": {
       "ok": true,
-      "count": 9157,
+      "count": 9654,
       "url": "https://www.first.org/epss/"
     },
     "rss_BleepingComputer": {
