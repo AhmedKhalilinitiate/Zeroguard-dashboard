@@ -61,3 +61,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_*.py' -v
           node tests/matcher.test.cjs
+
+      - name: Representative OT screening benchmark
+        if: always()
+        run: node tests/ot-performance.cjs
