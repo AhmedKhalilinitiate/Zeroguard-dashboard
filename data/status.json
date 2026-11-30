@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-29T20:32:00Z",
-  "records": 10183,
+  "generatedAt": "2026-11-30T08:24:43Z",
+  "records": 10444,
   "sources": {
     "kev": {
       "ok": true,
@@ -8,22 +8,17 @@
       "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
     },
     "nvd": {
-      "ok": false,
-      "partial": true,
-      "count": 492,
-      "totalResults": 6762,
-      "processed": 6500,
+      "ok": true,
+      "partial": false,
+      "count": 257,
+      "totalResults": 6761,
+      "processed": 6761,
       "error": "",
       "pageSize": 125,
       "scope": "Fixed NVD modified window; not historical coverage",
       "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
-      "completedThrough": null,
-      "cursor": {
-        "start": "2026-11-17T07:25:34.000",
-        "end": "2026-11-24T07:25:34.000",
-        "offset": 6500,
-        "pageSize": 125
-      }
+      "completedThrough": "2026-11-24T07:25:34.000",
+      "cursor": null
     },
     "csaf_CISA OT": {
       "ok": true,
@@ -53,13 +48,13 @@
     },
     "ghsa_composer": {
       "ok": true,
-      "count": 54,
+      "count": 46,
       "url": "https://github.com/advisories",
       "scope": "Published GitHub security advisories for composer"
     },
     "epss": {
       "ok": true,
-      "count": 10134,
+      "count": 10391,
       "url": "https://www.first.org/epss/"
     },
     "rss_BleepingComputer": {
