@@ -53,6 +53,17 @@ def product_names(doc):
     for product in (doc.get("product_tree") or {}).get("full_product_names") or []:
         if isinstance(product, dict) and product.get("product_id"):
             result[product["product_id"]] = str(product.get("name") or "")
+    def walk(branches):
+        for branch in branches or []:
+            if not isinstance(branch,dict):continue
+            p=branch.get("product") or {}
+            if p.get("product_id") and p.get("name"):
+                result[p["product_id"]]=str(p["name"])
+            walk(branch.get("branches"))
+    walk((doc.get("product_tree") or {}).get("branches"))
+    for relation in (doc.get("product_tree") or {}).get("relationships") or []:
+        p=relation.get("full_product_name") or {}
+        if p.get("product_id") and p.get("name"):result[p["product_id"]]=str(p["name"])
     return result
 
 def parse_advisory(raw, source_url, kind):
@@ -142,8 +153,6 @@ def apply(records, changes, kind):
         if old.get("cvss") is None and item["cvss"] is not None:
             old["cvss"] = item["cvss"]
             cvss_added += 1
-        if not old.get("product") and item.get("products"):
-            old["product"] = ", ".join(item["products"])[:250]
         references = old.get("references") or []
         if item["advisoryUrl"] not in references:
             references.append(item["advisoryUrl"])
