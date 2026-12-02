@@ -1,5 +1,5 @@
 /* ZeroGuard asset matcher — local-only, dependency-free, conservative. */
-(function(root,factory){const api=factory();if(typeof module!=="undefined"&&module.exports)module.exports=api;if(root)root.ZeroGuardMatcher=api;})(typeof window!=="undefined"?window:null,function(){
+(function(root,factory){const api=factory();if(typeof module!=="undefined"&&module.exports)module.exports=api;if(root)root.ZeroGuardMatcher=api;})(typeof self!=="undefined"?self:null,function(){
 "use strict";
 const MAX_ASSETS=5000,MAX_BYTES=5*1024*1024;
 const str=x=>String(x??"").trim();
