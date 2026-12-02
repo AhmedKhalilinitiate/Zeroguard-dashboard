@@ -21,13 +21,17 @@ def clean_entries(entries, limit=24):
         src = short(entry.get("source"), 70)
         if src not in VALID_SOURCES: continue
         version = short(entry.get("version"), 170)
-        key=(name.lower(),version.lower(),src)
+        key=(name.lower(),version.lower(),src,short(entry.get("cpe"),1000),short(entry.get("url"),500))
         if key in seen:continue
         seen.add(key)
         url = short(entry.get("url"), 500)
         if url and not url.startswith("https://"):url=""
-        output.append({"name":name,"version":version or "Version not specified",
-                       "source":src,"url":url,"status":"affected"})
+        row={"name":name,"version":version or "Version not specified","source":src,"url":url,"status":"affected"}
+        for field in ("vendor","product","cpe","ecosystem"):
+            value=short(entry.get(field),1000 if field=="cpe" else 200)
+            if value:row[field]=value
+        if src=="NVD CPE":row["applicability"]="configuration review required"
+        output.append(row)
         if len(output)>=limit:break
     return output
 
@@ -55,7 +59,9 @@ def nvd_configurations(configurations, cve_id):
             for key,label in (("versionStartIncluding",">="),("versionStartExcluding",">"),("versionEndIncluding","<="),("versionEndExcluding","<")):
                 if obj.get(key):ranges.append(label+short(obj[key],70))
             ver=", ".join(ranges) if ranges else ("Version "+friendly(version) if version not in ("*","-","") else "Version not specified")
-            results.append({"name":name,"version":ver,"source":"NVD CPE","url":url})
+            results.append({"name":name,"version":ver,"source":"NVD CPE","url":url,
+                            "vendor":friendly(vendor) if vendor not in ("*","-","") else "",
+                            "product":friendly(product),"cpe":obj.get("criteria")})
         for child in node.get("nodes") or []:
             visit(child)
     for config in configurations or []:
@@ -72,7 +78,7 @@ def ghsa_versions(advisory, url=None):
         if not name or ecosystem not in ("npm","composer"):continue
         ver=short(issue.get("vulnerable_version_range"),170) or "Version not specified"
         out.append({"name":ecosystem+": "+name,"version":ver,
-                    "source":"GitHub Advisory ("+ecosystem+")",
+                    "source":"GitHub Advisory ("+ecosystem+")","product":name,"ecosystem":ecosystem,
                     "url":url or advisory.get("html_url") or ""})
     return clean_entries(out)
 
@@ -107,5 +113,17 @@ def finalize(record):
     record["affectedSystems"]=current
     record["affectedSystemLabel"]=current[0]["name"] if current else UNKNOWN
     record["affectedSystemCount"]=len(current)
-    # No inference from "npm" or "composer" alone: an ecosystem is not a product.
+    # Recompute presentation identity from current evidence; never split a legacy
+    # combined label into a guessed manufacturer and product.
+    usable=lambda x: short(x).lower() not in ("","unknown","unspecified","not identified","*","-","multiple products","various")
+    if record.get("inKEV") and usable(record.get("vendor")) and usable(record.get("product")):
+        record["identityEvidence"]={"status":"KEV product family","source":"CISA KEV","vendor":record["vendor"],"product":record["product"]}
+    else:
+        vendors=sorted({x["vendor"] for x in current if usable(x.get("vendor"))},key=str.casefold)
+        products=sorted({x.get("product") or x["name"] for x in current if usable(x.get("product") or x["name"])},key=str.casefold)
+        record["vendor"]=(vendors[0] if len(vendors)==1 else "Multiple vendors" if vendors else "")
+        record["product"]=(products[0] if len(products)==1 else "Multiple affected products" if products else "")
+        record["identityEvidence"]={"status":"structured source evidence" if vendors else "product evidence only" if products else "source identity unavailable",
+            "source":", ".join(sorted({x["source"] for x in current})),
+            "vendor":record["vendor"],"product":record["product"],"vendors":vendors,"products":products}
     return record
