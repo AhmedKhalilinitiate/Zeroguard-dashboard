@@ -48,6 +48,10 @@ def fetch(url, max_bytes=8_000_000, retries=1, timeout=12):
     for attempt in range(retries + 1):
         try:
             headers = {"User-Agent": UA, "Accept": "application/json,application/xml,text/xml,text/csv,*/*"}
+            # Send the Actions token only to the exact GitHub advisory API endpoint.
+            if urllib.parse.urlsplit(url).scheme == "https" and urllib.parse.urlsplit(url).netloc == "api.github.com" and urllib.parse.urlsplit(url).path == "/advisories" and os.getenv("GH_ADVISORY_TOKEN"):
+                headers["Authorization"] = "Bearer " + os.environ["GH_ADVISORY_TOKEN"]
+                headers["X-GitHub-Api-Version"] = "2022-11-28"
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as resp:
                 if resp.status != 200:
                     raise ValueError("HTTP " + str(resp.status))
@@ -195,7 +199,14 @@ def nvd(records):
     visited = 0
     total = None
     error = ""
-    for page in range(4):
+    # Track every identity in this verification window, including rejected records.
+    # Legacy offsets have no identity ledger: replay the window instead of certifying it.
+    seen = set(cursor.get("seenIds", []))
+    expected_total = cursor.get("expectedTotal")
+    if offset != len(seen) or (offset and expected_total is None):
+        offset, seen, expected_total = 0, set(), None
+    max_pages = max(1, min(100, int(os.getenv("NVD_MAX_PAGES", "16"))))
+    for page in range(max_pages):
         params["startIndex"] = offset
         try:
             while True:
@@ -214,6 +225,14 @@ def nvd(records):
                 raise ValueError("Invalid NVD page")
             if not batch and offset < total:
                 raise ValueError("Unexpected empty NVD page")
+            ids = [(item.get("cve") or {}).get("id", "") for item in batch]
+            if (expected_total is not None and total != expected_total) or len(set(ids)) != len(ids) or seen.intersection(ids):
+                # Upstream mutation invalidates offset-based completeness; restart next run.
+                offset, seen, expected_total = 0, set(), None
+                raise ValueError("NVD window changed; restart required")
+            if any(not CVE.fullmatch(cid) for cid in ids) or offset + len(ids) > total:
+                raise ValueError("Invalid NVD page identities or count")
+            expected_total = total
             for item in batch:
                 c = item.get("cve") or {}
                 cid = c.get("id", "")
@@ -245,23 +264,26 @@ def nvd(records):
                 else:
                     records[row["id"]] = row
                 visited += 1
+            seen.update(ids)
             offset += len(batch)
             if offset >= total:
                 break
         except Exception as exc:
             error = str(exc)[:180]
             break
-        if page < 3:
+        if page < max_pages - 1:
             time.sleep(6)
-    complete = total is not None and offset >= total and not error
+    complete = total is not None and offset == total == len(seen) and not error
     STATS["nvd"] = {"ok": complete, "partial": not complete, "count": visited,
                     "totalResults": total, "processed": offset, "error": error,
                     "pageSize": params["resultsPerPage"],
+                    "uniqueProcessed": len(seen), "identityLedgerVerified": complete,
                     "scope": "Fixed NVD modified window; not historical coverage", "url": base,
                     "completedThrough": params["lastModEndDate"] if complete else None,
                     "cursor": None if complete else {"start": params["lastModStartDate"],
                         "end": params["lastModEndDate"], "offset": offset,
-                        "pageSize": params["resultsPerPage"]}}
+                        "pageSize": params["resultsPerPage"], "seenIds": sorted(seen),
+                        "expectedTotal": expected_total}}
     return visited
 
 def epss(records):
