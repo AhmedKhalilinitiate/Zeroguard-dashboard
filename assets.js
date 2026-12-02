@@ -4,12 +4,13 @@
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n;};
 let assets=[],result=null,currentCVEs=[];
-let reviews=new Map(),intelligenceDate="";
+let reviews=new Map(),intelligenceDate="",worker=null,scanGeneration=0;
+function cancelScan(){scanGeneration++;if(worker){worker.terminate();worker=null;}}
 const api=()=>window.ZeroGuardMatcher;
 function feedback(message){$("asset-feedback").textContent=message;}
-function csvCell(value){let s=String(value??"");if(/^[=+@\-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
+function csvCell(value){let s=String(value??"");if(/^[\s]*[=+@\-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function download(name,body){const url=URL.createObjectURL(new Blob([body],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function setVulnerabilities(items,generatedAt){currentCVEs=Array.isArray(items)?items:[];intelligenceDate=generatedAt||"";if(assets.length)run();}
+function setVulnerabilities(items,generatedAt){if(generatedAt&&generatedAt===intelligenceDate)return;currentCVEs=Array.isArray(items)?items:[];intelligenceDate=generatedAt||"";if(assets.length)run();}
 async function upload(e){
  const files=Array.from(e.target.files||[]);if(!files.length)return;
  const imported=[];const errors=[];
@@ -21,8 +22,9 @@ async function upload(e){
   imported.push(...rows);
  }catch(err){errors.push(file.name+": "+err.message);}}
  if(imported.length){
-  const map=new Map([...assets,...imported].map(x=>[x.id,x]));assets=Array.from(map.values());
-  if(assets.length>api().MAX_ASSETS){feedback("Too many assets; maximum 5,000.");return;}
+  const map=new Map([...assets,...imported].map(x=>[x.id,x]));const next=Array.from(map.values());
+  if(next.length>api().MAX_ASSETS){feedback("Too many assets; maximum 5,000.");e.target.value="";return;}
+  cancelScan();assets=next;
   result=null;
   if(imported.some(x=>x.site))$("asset-mode").value="ot-screen";
  }
@@ -31,9 +33,13 @@ async function upload(e){
  feedback(assets.length+" equipment lines / "+qty+" reported devices"+(sites.size?" across "+sites.size+" substations":"")+(errors.length?". Import issues: "+errors.join("; "):"")+". Run assessment.");
  render();e.target.value="";
 }
-function add(){try{const name=$("asset-name").value.trim(),version=$("asset-version").value.trim(),host=$("asset-host").value.trim();if(!name)throw Error("Enter a product name.");if(assets.length>=api().MAX_ASSETS)throw Error("Asset limit reached.");assets.push({id:"manual-"+(assets.length+1),name,version,host,vendor:"",purl:"",cpe:"",criticality:"medium",exposure:"unknown"});result=null;feedback(assets.length+" assets in current workspace.");$("asset-name").value="";$("asset-version").value="";$("asset-host").value="";render();}catch(err){feedback(err.message);}}
-function run(){if(!assets.length){feedback("Import or add at least one asset.");return;}const mode=$("asset-mode").value;
- result=api().scan(assets,currentCVEs,{discovery:mode==="discovery",otScreen:mode==="ot-screen"});feedback("Assessed "+assets.length+" assets against "+currentCVEs.length+" loaded CVEs. The inventory remains in this browser session.");render();}
+function add(){try{const name=$("asset-name").value.trim(),version=$("asset-version").value.trim(),host=$("asset-host").value.trim();if(!name)throw Error("Enter a product name.");if(assets.length>=api().MAX_ASSETS)throw Error("Asset limit reached.");cancelScan();assets.push({id:"manual-"+(assets.length+1),name,version,host,vendor:"",purl:"",cpe:"",criticality:"medium",exposure:"unknown"});result=null;feedback(assets.length+" assets in current workspace.");$("asset-name").value="";$("asset-version").value="";$("asset-host").value="";render();}catch(err){feedback(err.message);}}
+function run(){if(!assets.length){feedback("Import or add at least one asset.");return;}cancelScan();const token=scanGeneration,mode=$("asset-mode").value,options={discovery:mode==="discovery",otScreen:mode==="ot-screen"};result=null;render();
+ const finish=value=>{if(token!==scanGeneration)return;result=value;feedback("Assessed "+assets.length+" assets against "+currentCVEs.length+" loaded CVEs. Research leads are not confirmed exposure.");render();};
+ if(typeof Worker==="undefined"){finish(api().scan(assets,currentCVEs,options));return;}
+ feedback("Assessment running in background…");
+ try{worker=new Worker("asset-worker.js");worker.onmessage=ev=>{if(token!==scanGeneration)return;worker.terminate();worker=null;if(ev.data.error){feedback("Assessment failed: "+ev.data.error);return;}finish(ev.data.result);};worker.onerror=()=>{if(token!==scanGeneration)return;cancelScan();feedback("Background assessment failed; retry after reload.");};worker.postMessage({assets,cves:currentCVEs,options});}catch(err){cancelScan();feedback("Cannot start background assessment: "+err.message);}
+}
 function filtered(){const text=$("asset-filter").value.toLowerCase().trim(),status=$("asset-status").value;return(result?.findings||[]).filter(f=>(status==="all"||f.status===status)&&(!text||[f.assetName,f.host,f.cve,f.evidence.system].join(" ").toLowerCase().includes(text)));}
 function render(){renderOT();const stats=$("asset-stats"),root=$("asset-findings");stats.replaceChildren();root.replaceChildren();
 for(const [label,val] of [["Assets",assets.length],["CVEs evaluated",currentCVEs.length],["Version matches",result?.confirmed||0],["OT model leads",result?.modelLeads||0]]){const card=el("div",undefined,"stat");card.append(el("label",label),el("strong",val));stats.append(card);}
@@ -56,6 +62,7 @@ download("zeroguard-asset-findings.csv",[columns.join(","),...rows.map(r=>r.map(
 const ot=()=>window.ZeroGuardOT;
 function downloadJSON(name,obj){const link=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:"application/json"}));const a=el("a");a.href=link;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(link),1000);}
 function renderOT(){
+ document.dispatchEvent(new CustomEvent("zeroguard:portfolio",{detail:{assets,reviews}}));
  const siteEl=$("ot-site"),priorEl=$("ot-priority"),sum=$("ot-summary"),root=$("ot-investigations");
  if(!root)return;
  const old=siteEl.value,sites=[...new Set(assets.map(a=>a.site).filter(Boolean))].sort();
@@ -132,7 +139,7 @@ $("ot-import-trigger").addEventListener("click",()=>$("ot-import-file").click())
 $("ot-import-file").addEventListener("change",async event=>{
  const file=event.target.files?.[0];if(!file)return;
  try{if(file.size>5*1024*1024)throw Error("Assessment exceeds 5MB.");const obj=ot().loadPackage(JSON.parse(await file.text()));
- assets=obj.assets;reviews=obj.cases;$("asset-mode").value=assets.some(a=>a.site)?"ot-screen":"assessment";result=null;feedback("Restored "+assets.length+" assets and "+reviews.size+" investigation cases. Re-run assessment against current CVEs.");render();
+ cancelScan();assets=obj.assets;reviews=obj.cases;$("asset-mode").value=assets.some(a=>a.site)?"ot-screen":"assessment";result=null;feedback("Restored "+assets.length+" assets and "+reviews.size+" investigation cases. Re-run assessment against current CVEs.");render();
  }catch(e){feedback("Restore failed: "+e.message);}event.target.value="";
 });
 
@@ -155,9 +162,9 @@ function quickDiscovery(){
 $("asset-quick-button").addEventListener("click",quickDiscovery);
 $("asset-quick-query").addEventListener("keydown",e=>{if(e.key==="Enter")quickDiscovery();});
 $("asset-file").addEventListener("change",upload);$("asset-add").addEventListener("click",add);$("asset-scan").addEventListener("click",run);
-$("asset-mode").addEventListener("change",()=>{result=null;feedback("Assessment mode changed. Run assessment to update findings.");render();});
+$("asset-mode").addEventListener("change",()=>{cancelScan();result=null;feedback("Assessment mode changed. Run assessment to update findings.");render();});
 $("asset-filter").addEventListener("input",render);$("asset-status").addEventListener("change",render);
-$("asset-clear").addEventListener("click",()=>{assets=[];result=null;reviews.clear();feedback("Inventory cleared from the active browser session.");render();});
+$("asset-clear").addEventListener("click",()=>{cancelScan();assets=[];result=null;reviews.clear();feedback("Inventory cleared from the active browser session.");render();});
 $("asset-export").addEventListener("click",exportCSV);
 $("asset-template").addEventListener("click",()=>download("zeroguard-asset-template.csv",'id,name,vendor,version,purl,cpe,host,criticality,exposure\r\nexample-01,example-app,example,1.2.3,pkg:npm/example-app@1.2.3,,host-01,high,internal\r\n'));
 document.addEventListener("zeroguard:feed",e=>setVulnerabilities(e.detail?.vulnerabilities,e.detail?.generatedAt));
