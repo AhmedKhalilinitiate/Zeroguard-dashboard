@@ -286,6 +286,51 @@ def nvd(records):
                         "expectedTotal": expected_total}}
     return visited
 
+def backfill_identity(records):
+    # Bounded official per-CVE retrieval. Prioritize KEV, then OT, then oldest
+    # attempted identity refresh; never synthesize a vendor from prose.
+    limit = max(0, min(60, int(os.getenv("IDENTITY_BACKFILL_LIMIT", "12"))))
+    candidates = [v for v in records.values() if not v.get("nvdRejected")
+                  and v.get("source") and not any(a.get("cpe") for a in v.get("affectedSystems", []))
+                  and (not v.get("vendor") or not v.get("product") or not v.get("affectedSystems"))]
+    candidates.sort(key=lambda v: (v.get("identityCheckedAt") or "", not v.get("inKEV"),
+                                    v.get("category") != "ot", v["id"]))
+    attempts = enriched = failures = 0
+    for v in candidates[:limit]:
+        if attempts: time.sleep(6)
+        attempts += 1
+        cid = v["id"]
+        try:
+            url = "https://services.nvd.nist.gov/rest/json/cves/2.0?" + urllib.parse.urlencode({"cveId": cid})
+            data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=28).decode("utf-8-sig"))
+            rows = data.get("vulnerabilities") or []
+            if len(rows) != 1 or rows[0].get("cve", {}).get("id") != cid:
+                raise ValueError("Unexpected CVE identity response")
+            c = rows[0]["cve"]
+            if c.get("vulnStatus") in ("Rejected", "REJECT"):
+                v["nvdRejected"] = True
+                v["source"] = [x for x in v.get("source", []) if x != "NVD"]
+                v["affectedSystems"] = [x for x in v.get("affectedSystems", []) if x.get("source") != "NVD CPE"]
+                v.update(cvss=None, vector="", cwe=[])
+            else:
+                row = normalize_nvd(rows[0])
+                if not row: raise ValueError("Unusable CVE response")
+                v["source"] = sorted(set(v.get("source", [])) | {"NVD"})
+                v["affectedSystems"] = affected.combine(row["affectedSystems"],
+                    [x for x in v.get("affectedSystems", []) if x.get("source") != "NVD CPE"])
+                if row["affectedSystems"]: enriched += 1
+            v["identityCheckedAt"] = NOW.isoformat(timespec="seconds")
+        except Exception:
+            failures += 1
+            # Avoid a failing record blocking the entire queue.
+            v["identityCheckedAt"] = NOW.isoformat(timespec="seconds")
+            if failures >= 3: break
+    STATS["identity_backfill"] = {"ok": failures == 0, "count": enriched,
+        "attempted": attempts, "failed": failures, "eligibleAtStart": len(candidates),
+        "scope": "Bounded per-CVE identity refresh, not historical coverage",
+        "url": "https://nvd.nist.gov/"}
+
+
 def epss(records):
     ids = sorted(records)
     count = 0
@@ -509,6 +554,10 @@ def main():
     except Exception as e:
         STATS["ghsa"]={"ok":False,"error":str(e)[:150]}
         ghsa_reports=[]
+    try:
+        backfill_identity(records)
+    except Exception as e:
+        STATS["identity_backfill"] = {"ok":False, "error":str(e)[:180]}
     try:
         epss(records)
     except Exception as e:
