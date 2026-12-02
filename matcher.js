@@ -92,7 +92,7 @@ function assess(asset,vuln){
   const v=versions.length&&versions.every(x=>x===versions[0])?versionRange(versions[0],system.version):"unknown";
   if(v==="exclude")continue;
   // A product-name-only match is never confirmed; CPE and PURL still need careful applicability.
-  const status=id.strength===3&&v==="match"?"version-match":"review";
+  const status=id.strength===3&&v==="match"&&system.applicability!=="configuration review required"?"version-match":"review";
   const evidence={system:system.name,range:system.version,source:system.source,url:system.url||"",identity:id.kind,versionResult:v};
   const candidate={assetId:asset.id,assetName:asset.name,host:asset.host,cve:vuln.id,status,evidence,kev:!!vuln.inKEV,cvss:vuln.cvss,epss:vuln.epss,
    priority:(vuln.inKEV?50:0)+(Number(vuln.cvss)||0)*3+(Number(vuln.epss)||0)*10+(asset.criticality==="critical"?15:asset.criticality==="high"?8:0)+(asset.exposure==="internet"?12:0)};
@@ -137,7 +137,7 @@ function scan(assets,vulns,options={}){
  if(options.otScreen)return otScreen(assets,vulns);
  const findings=[],covered=new Set();const index=new Map();
  for(const v of vulns||[])for(const s of v.affectedSystems||[]){
-  const keys=[norm(s.name)];const pkg=/^(npm|composer):\s*(.+)$/i.exec(s.name);if(pkg)keys.push(norm(pkg[2]));
+  const keys=[norm(s.name)];const structured=cpe(s.cpe);if(structured)keys.push(norm(structured.vendor+" "+structured.product));const pkg=/^(npm|composer):\s*(.+)$/i.exec(s.name);if(pkg)keys.push(norm(pkg[2]));
   for(const key of keys){if(!key)continue;if(!index.has(key))index.set(key,new Set());index.get(key).add(v);}
  }
  for(const asset of assets){const candidates=new Set();for(const key of [norm(asset.name),norm(asset.vendor+" "+asset.name),norm(purl(asset.purl)?.name)]){
