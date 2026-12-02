@@ -10,6 +10,9 @@ import ingest
 class AssuranceTests(unittest.TestCase):
     def setUp(self):
         ingest.STATS.clear()
+        env = patch.dict(ingest.os.environ, {'NVD_MAX_PAGES': '4'})
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_partial_and_resume(self):
         def fetch(url, **kwargs):
@@ -84,3 +87,20 @@ class AssuranceTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 1)
             self.assertEqual(ingest.STATS["nvd"]["cursor"]["pageSize"], 250)
             self.assertEqual(ingest.STATS["nvd"]["cursor"]["offset"], 0)
+
+    def test_duplicate_page_restarts_window(self):
+        page = {"totalResults": 2, "vulnerabilities": [{"cve":{"id":"CVE-2025-1000"}}]}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ingest,"DATA",Path(tmp)), patch.object(ingest,"fetch",return_value=json.dumps(page).encode()), patch.object(ingest.time,"sleep"):
+            ingest.nvd({})
+            state=ingest.STATS["nvd"]
+            self.assertFalse(state["ok"])
+            self.assertEqual(state["cursor"]["offset"],0)
+            self.assertIn("restart",state["error"])
+
+    def test_changed_total_restarts_window(self):
+        pages=[{"totalResults":3,"vulnerabilities":[{"cve":{"id":"CVE-2025-1000"}}]},
+               {"totalResults":2,"vulnerabilities":[{"cve":{"id":"CVE-2025-1001"}}]}]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ingest,"DATA",Path(tmp)), patch.object(ingest,"fetch",side_effect=[json.dumps(p).encode() for p in pages]), patch.object(ingest.time,"sleep"):
+            ingest.nvd({})
+            self.assertEqual(ingest.STATS["nvd"]["cursor"]["offset"],0)
+            self.assertFalse(ingest.STATS["nvd"]["identityLedgerVerified"])

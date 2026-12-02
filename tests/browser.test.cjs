@@ -26,6 +26,8 @@ const fixture={
  w.fetch=async()=>({ok:true,json:async()=>fixture});
  w.document.getElementById("detail").showModal=function(){this.open=true;};
  w.localStorage.clear();
+ w.eval(fs.readFileSync('v10-core.js','utf8'));
+ w.eval(fs.readFileSync('v10-ui.js','utf8'));
  w.eval(matcher);
  w.eval(app);
  w.TextDecoder=require("node:util").TextDecoder;
@@ -33,6 +35,8 @@ const fixture={
  w.eval(ot);
  w.eval(assets);
  await new Promise(resolve=>setTimeout(resolve,100));
+ assert.match(w.document.getElementById("v10-changes").textContent,/Baseline created/);
+ assert.match(w.document.getElementById("v10-assurance").textContent,/Identity completeness not established/);
  assert.match(w.document.getElementById("stats").textContent,/2/,"Overview should load");
  const expected={
   overview:"stats", assets:"asset-stats", vulnerabilities:"vulnerability-table",exploited:"exploited-table",
@@ -59,6 +63,7 @@ const fixture={
  assert.ok(w.document.getElementById("ot-investigations").textContent.length>0);
  assert.ok(w.document.getElementById("ot-summary").textContent.includes("Assets missing evidence"));
  assert.match(w.document.getElementById("asset-feedback").textContent,/Assessed 1 assets/);
+ assert.match(w.document.getElementById("v10-portfolio").textContent,/1 lines/);
  w.document.getElementById("asset-name").value="RUGGEDCOM RSG2100";
  w.document.getElementById("asset-add").click();
  // Imported OT-format devices select OT screening mode, not generic package assessment.

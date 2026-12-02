@@ -48,6 +48,10 @@ def fetch(url, max_bytes=8_000_000, retries=1, timeout=12):
     for attempt in range(retries + 1):
         try:
             headers = {"User-Agent": UA, "Accept": "application/json,application/xml,text/xml,text/csv,*/*"}
+            # Send the Actions token only to the exact GitHub advisory API endpoint.
+            if urllib.parse.urlsplit(url).scheme == "https" and urllib.parse.urlsplit(url).netloc == "api.github.com" and urllib.parse.urlsplit(url).path == "/advisories" and os.getenv("GH_ADVISORY_TOKEN"):
+                headers["Authorization"] = "Bearer " + os.environ["GH_ADVISORY_TOKEN"]
+                headers["X-GitHub-Api-Version"] = "2022-11-28"
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as resp:
                 if resp.status != 200:
                     raise ValueError("HTTP " + str(resp.status))
@@ -195,7 +199,14 @@ def nvd(records):
     visited = 0
     total = None
     error = ""
-    for page in range(4):
+    # Track every identity in this verification window, including rejected records.
+    # Legacy offsets have no identity ledger: replay the window instead of certifying it.
+    seen = set(cursor.get("seenIds", []))
+    expected_total = cursor.get("expectedTotal")
+    if offset != len(seen) or (offset and expected_total is None):
+        offset, seen, expected_total = 0, set(), None
+    max_pages = max(1, min(100, int(os.getenv("NVD_MAX_PAGES", "16"))))
+    for page in range(max_pages):
         params["startIndex"] = offset
         try:
             while True:
@@ -214,6 +225,14 @@ def nvd(records):
                 raise ValueError("Invalid NVD page")
             if not batch and offset < total:
                 raise ValueError("Unexpected empty NVD page")
+            ids = [(item.get("cve") or {}).get("id", "") for item in batch]
+            if (expected_total is not None and total != expected_total) or len(set(ids)) != len(ids) or seen.intersection(ids):
+                # Upstream mutation invalidates offset-based completeness; restart next run.
+                offset, seen, expected_total = 0, set(), None
+                raise ValueError("NVD window changed; restart required")
+            if any(not CVE.fullmatch(cid) for cid in ids) or offset + len(ids) > total:
+                raise ValueError("Invalid NVD page identities or count")
+            expected_total = total
             for item in batch:
                 c = item.get("cve") or {}
                 cid = c.get("id", "")
@@ -245,24 +264,72 @@ def nvd(records):
                 else:
                     records[row["id"]] = row
                 visited += 1
+            seen.update(ids)
             offset += len(batch)
             if offset >= total:
                 break
         except Exception as exc:
             error = str(exc)[:180]
             break
-        if page < 3:
+        if page < max_pages - 1:
             time.sleep(6)
-    complete = total is not None and offset >= total and not error
+    complete = total is not None and offset == total == len(seen) and not error
     STATS["nvd"] = {"ok": complete, "partial": not complete, "count": visited,
                     "totalResults": total, "processed": offset, "error": error,
                     "pageSize": params["resultsPerPage"],
+                    "uniqueProcessed": len(seen), "identityLedgerVerified": complete,
                     "scope": "Fixed NVD modified window; not historical coverage", "url": base,
                     "completedThrough": params["lastModEndDate"] if complete else None,
                     "cursor": None if complete else {"start": params["lastModStartDate"],
                         "end": params["lastModEndDate"], "offset": offset,
-                        "pageSize": params["resultsPerPage"]}}
+                        "pageSize": params["resultsPerPage"], "seenIds": sorted(seen),
+                        "expectedTotal": expected_total}}
     return visited
+
+def backfill_identity(records):
+    # Bounded official per-CVE retrieval. Prioritize KEV, then OT, then oldest
+    # attempted identity refresh; never synthesize a vendor from prose.
+    limit = max(0, min(60, int(os.getenv("IDENTITY_BACKFILL_LIMIT", "12"))))
+    candidates = [v for v in records.values() if not v.get("nvdRejected")
+                  and v.get("source") and not any(a.get("cpe") for a in v.get("affectedSystems", []))
+                  and (not v.get("vendor") or not v.get("product") or not v.get("affectedSystems"))]
+    candidates.sort(key=lambda v: (v.get("identityCheckedAt") or "", not v.get("inKEV"),
+                                    v.get("category") != "ot", v["id"]))
+    attempts = enriched = failures = 0
+    for v in candidates[:limit]:
+        if attempts: time.sleep(6)
+        attempts += 1
+        cid = v["id"]
+        try:
+            url = "https://services.nvd.nist.gov/rest/json/cves/2.0?" + urllib.parse.urlencode({"cveId": cid})
+            data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=28).decode("utf-8-sig"))
+            rows = data.get("vulnerabilities") or []
+            if len(rows) != 1 or rows[0].get("cve", {}).get("id") != cid:
+                raise ValueError("Unexpected CVE identity response")
+            c = rows[0]["cve"]
+            if c.get("vulnStatus") in ("Rejected", "REJECT"):
+                v["nvdRejected"] = True
+                v["source"] = [x for x in v.get("source", []) if x != "NVD"]
+                v["affectedSystems"] = [x for x in v.get("affectedSystems", []) if x.get("source") != "NVD CPE"]
+                v.update(cvss=None, vector="", cwe=[])
+            else:
+                row = normalize_nvd(rows[0])
+                if not row: raise ValueError("Unusable CVE response")
+                v["source"] = sorted(set(v.get("source", [])) | {"NVD"})
+                v["affectedSystems"] = affected.combine(row["affectedSystems"],
+                    [x for x in v.get("affectedSystems", []) if x.get("source") != "NVD CPE"])
+                if row["affectedSystems"]: enriched += 1
+            v["identityCheckedAt"] = NOW.isoformat(timespec="seconds")
+        except Exception:
+            failures += 1
+            # Avoid a failing record blocking the entire queue.
+            v["identityCheckedAt"] = NOW.isoformat(timespec="seconds")
+            if failures >= 3: break
+    STATS["identity_backfill"] = {"ok": failures == 0, "count": enriched,
+        "attempted": attempts, "failed": failures, "eligibleAtStart": len(candidates),
+        "scope": "Bounded per-CVE identity refresh, not historical coverage",
+        "url": "https://nvd.nist.gov/"}
+
 
 def epss(records):
     ids = sorted(records)
@@ -488,6 +555,10 @@ def main():
         STATS["ghsa"]={"ok":False,"error":str(e)[:150]}
         ghsa_reports=[]
     try:
+        backfill_identity(records)
+    except Exception as e:
+        STATS["identity_backfill"] = {"ok":False, "error":str(e)[:180]}
+    try:
         epss(records)
     except Exception as e:
         STATS["epss"] = {"ok":False, "error":str(e)[:180]}
@@ -532,6 +603,12 @@ def main():
         v["actionStatus"] = "vendor-specific" if verified.get("details") else "not independently verified"
         affected.finalize(v)
         v["category"] = category(v.get("vendor",""), v.get("product",""), v.get("description",""))
+    active = [v for v in records.values() if not v.get("nvdRejected") and v.get("source")]
+    STATS["identity_quality"] = {"ok": True, "scope": "Identity evidence coverage, not source availability",
+        "count": len(active), "vendorIdentified": sum(bool(v.get("vendor")) for v in active),
+        "productIdentified": sum(bool(v.get("product")) for v in active),
+        "structuredCPE": sum(any(a.get("cpe") for a in v.get("affectedSystems", [])) for v in active),
+        "unknownIdentity": sum(not v.get("vendor") or not v.get("product") for v in active)}
     sorted_rows = sorted(records.values(), key=lambda v:(v.get("displayDate") or "", v["id"]), reverse=True)
     generated = NOW.isoformat(timespec="seconds").replace("+00:00","Z")
     output = {"schema": 1, "generatedAt": generated,
