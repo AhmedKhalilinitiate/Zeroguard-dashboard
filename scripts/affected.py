@@ -6,7 +6,7 @@ targets. A system whose status is unknown remains explicitly unknown.
 import re
 from urllib.parse import unquote
 
-VALID_SOURCES = {"NVD CPE", "CISA CSAF OT", "CISA CSAF IT", "GitHub Advisory (npm)", "GitHub Advisory (composer)", "CISA KEV"}
+VALID_SOURCES = {"CVE CNA", "NVD CPE", "CISA CSAF OT", "CISA CSAF IT", "GitHub Advisory (npm)", "GitHub Advisory (composer)", "CISA KEV"}
 UNKNOWN = "Not identified in connected sources"
 
 def short(value, max_length=200):
@@ -127,3 +127,29 @@ def finalize(record):
             "source":", ".join(sorted({x["source"] for x in current})),
             "vendor":record["vendor"],"product":record["product"],"vendors":vendors,"products":products}
     return record
+
+def cna_affected(record, cid):
+    """Accept only published, matching CVE records and explicit affected statuses.
+    Preserve complex version conditions as advisory-review requirements."""
+    if not re.fullmatch(r"CVE-\d{4}-\d{4,}", cid):
+        raise ValueError("Invalid CVE identifier")
+    meta = record.get("cveMetadata") or {}
+    if meta.get("cveId") != cid or meta.get("state") != "PUBLISHED":
+        raise ValueError("CVE record identity/state mismatch")
+    cna = (record.get("containers") or {}).get("cna") or {}
+    rows = []
+    def usable(value):
+        return short(value).lower() not in ("", "*", "-", "n/a", "na", "unknown", "unspecified", "not applicable", "not identified")
+    for item in cna.get("affected") or []:
+        if not isinstance(item, dict): continue
+        vendor = short(item.get("vendor"))
+        product = short(item.get("product"))
+        if not usable(product): continue
+        if not usable(vendor): vendor = ""
+        versions = [v for v in item.get("versions") or [] if isinstance(v, dict)]
+        if not any(v.get("status") == "affected" for v in versions) and item.get("defaultStatus") != "affected":
+            continue
+        rows.append({"name": (vendor + " " + product).strip(), "vendor": vendor,
+                     "product": product, "version": "See CNA record for version applicability",
+                     "source": "CVE CNA", "url": "https://www.cve.org/CVERecord?id=" + cid})
+    return clean_entries(rows)

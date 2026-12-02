@@ -1,7 +1,7 @@
 name: P0 release acceptance
 on:
   push:
-    branches: ['feat/intelligence-assurance-engine', 'feat/p0-completeness-verification', 'feat/zeroguard-v10']
+    branches: ['feat/intelligence-assurance-engine', 'feat/p0-completeness-verification', 'feat/zeroguard-v10', 'feat/zeroguard-v11-identity']
     paths: ['.github/workflows/p0-acceptance.yml', 'scripts/**', 'tests/**', 'matcher.js']
   workflow_dispatch:
 permissions:
@@ -21,6 +21,7 @@ jobs:
       - name: Live upstream collection (isolated checkout, no publication)
         env:
           NVD_DAYS: '7'
+          CNA_BACKFILL_LIMIT: ${{ github.ref_name == 'feat/zeroguard-v11-identity' && '250' || '0' }}
           GH_ADVISORY_TOKEN: ${{ github.token }}
         run: |
           for attempt in $(seq 1 16); do
@@ -38,6 +39,12 @@ jobs:
           assert n.get('totalResults') is not None and not n.get('error'), 'NVD retrieval error'
           assert n.get('ok') and n.get('identityLedgerVerified') and n['uniqueProcessed']==n['totalResults'], 'NVD identity completeness not verified'
           assert all(d['sources'].get('ghsa_'+e,{}).get('ok') for e in ('npm','composer')), 'GHSA feed failure'
+          import os
+          if os.environ.get('GITHUB_REF_NAME') == 'feat/zeroguard-v11-identity':
+              c=d['sources']['cna_identity']
+              assert c.get('attempted',0)>0 and c.get('count',0)>0, 'No live CNA enrichment demonstrated'
+              assert c['attempted']==c['count']+c['failed']+c['noEvidence'], 'CNA accounting mismatch'
+              assert c['failed']/c['attempted']<=0.05, 'CNA retrieval/validation failure rate exceeds 5%'
           print('LIVE_SOURCE_ACCEPTANCE_PASS (fixed modified window only)')
           PY
       - name: Synthetic matcher scalability benchmark
