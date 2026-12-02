@@ -79,6 +79,7 @@ function identity(asset,system){
  if(aC&&sC&&aC.part===sC.part&&aC.vendor===sC.vendor&&aC.product===sC.product&&![aC.vendor,aC.product].some(x=>x==="*"||x==="-"||!x))return{kind:"cpe",strength:3};
  const n=norm(asset.name),sn=norm(sName),vendor=norm(asset.vendor);
  if(!n||!sn||n.length<3)return null;
+ if(system.source==="CVE CNA"&&norm(system.product)===n&&vendor&&vendor===norm(system.vendor))return{kind:"CNA vendor/product",strength:1};
  if(n===sn||(vendor&&sn===(vendor+" "+n)))return{kind:"name",strength:1};
  if(vendor&&norm(sName)===(vendor+" "+n))return{kind:"name",strength:1};
  return null;
@@ -137,7 +138,7 @@ function scan(assets,vulns,options={}){
  if(options.otScreen)return otScreen(assets,vulns);
  const findings=[],covered=new Set();const index=new Map();
  for(const v of vulns||[])for(const s of v.affectedSystems||[]){
-  const keys=[norm(s.name)];const structured=cpe(s.cpe);if(structured)keys.push(norm(structured.vendor+" "+structured.product));const pkg=/^(npm|composer):\s*(.+)$/i.exec(s.name);if(pkg)keys.push(norm(pkg[2]));
+  const keys=[norm(s.name)];if(s.source==="CVE CNA"&&s.vendor&&s.product)keys.push(norm(s.vendor+" "+s.product));const structured=cpe(s.cpe);if(structured)keys.push(norm(structured.vendor+" "+structured.product));const pkg=/^(npm|composer):\s*(.+)$/i.exec(s.name);if(pkg)keys.push(norm(pkg[2]));
   for(const key of keys){if(!key)continue;if(!index.has(key))index.set(key,new Set());index.get(key).add(v);}
  }
  for(const asset of assets){const candidates=new Set();for(const key of [norm(asset.name),norm(asset.vendor+" "+asset.name),norm(purl(asset.purl)?.name)]){
