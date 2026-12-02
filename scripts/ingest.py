@@ -554,6 +554,12 @@ def main():
         v["actionStatus"] = "vendor-specific" if verified.get("details") else "not independently verified"
         affected.finalize(v)
         v["category"] = category(v.get("vendor",""), v.get("product",""), v.get("description",""))
+    active = [v for v in records.values() if not v.get("nvdRejected") and v.get("source")]
+    STATS["identity_quality"] = {"ok": True, "scope": "Identity evidence coverage, not source availability",
+        "count": len(active), "vendorIdentified": sum(bool(v.get("vendor")) for v in active),
+        "productIdentified": sum(bool(v.get("product")) for v in active),
+        "structuredCPE": sum(any(a.get("cpe") for a in v.get("affectedSystems", [])) for v in active),
+        "unknownIdentity": sum(not v.get("vendor") or not v.get("product") for v in active)}
     sorted_rows = sorted(records.values(), key=lambda v:(v.get("displayDate") or "", v["id"]), reverse=True)
     generated = NOW.isoformat(timespec="seconds").replace("+00:00","Z")
     output = {"schema": 1, "generatedAt": generated,
