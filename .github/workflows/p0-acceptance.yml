@@ -1,7 +1,7 @@
 name: P0 release acceptance
 on:
   push:
-    branches: ['feat/intelligence-assurance-engine']
+    branches: ['feat/intelligence-assurance-engine', 'feat/p0-completeness-verification', 'feat/zeroguard-v10']
     paths: ['.github/workflows/p0-acceptance.yml', 'scripts/**', 'tests/**', 'matcher.js']
   workflow_dispatch:
 permissions:
@@ -9,21 +9,25 @@ permissions:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: Live upstream collection (isolated checkout, no publication)
         env:
           NVD_DAYS: '7'
+          GH_ADVISORY_TOKEN: ${{ github.token }}
         run: |
-          python scripts/ingest.py
-          python scripts/validate.py
+          for attempt in $(seq 1 16); do
+            python scripts/ingest.py
+            python scripts/validate.py
+            if python -c "import json; n=json.load(open('data/status.json'))['sources']['nvd']; assert n.get('ok') and n.get('identityLedgerVerified')"; then break; fi
+          done
           python - <<'PY'
           import json
           from pathlib import Path
@@ -32,8 +36,9 @@ jobs:
           assert d['sources']['kev']['ok'], 'KEV failed'
           n=d['sources']['nvd']
           assert n.get('totalResults') is not None and not n.get('error'), 'NVD retrieval error'
-          assert n.get('ok') or (n.get('partial') and n.get('count',0)>0), 'No successful NVD progress'
-          print('LIVE_SOURCE_ACCEPTANCE_PASS (bounded window only)')
+          assert n.get('ok') and n.get('identityLedgerVerified') and n['uniqueProcessed']==n['totalResults'], 'NVD identity completeness not verified'
+          assert all(d['sources'].get('ghsa_'+e,{}).get('ok') for e in ('npm','composer')), 'GHSA feed failure'
+          print('LIVE_SOURCE_ACCEPTANCE_PASS (fixed modified window only)')
           PY
       - name: Synthetic matcher scalability benchmark
         if: always()
@@ -56,3 +61,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_*.py' -v
           node tests/matcher.test.cjs
+
+      - name: Representative OT screening benchmark
+        if: always()
+        run: node tests/ot-performance.cjs
