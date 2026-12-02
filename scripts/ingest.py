@@ -331,6 +331,43 @@ def backfill_identity(records):
         "url": "https://nvd.nist.gov/"}
 
 
+
+def backfill_cna(records):
+    """Bounded independent official CVE List enrichment; never infer identity."""
+    limit = max(0, min(1000, int(os.getenv("CNA_BACKFILL_LIMIT", "250"))))
+    candidates = [v for v in records.values() if not v.get("nvdRejected")
+                  and v.get("source") and CVE.fullmatch(v["id"])
+                  and not (v.get("vendor") and v.get("product") and v.get("affectedSystems"))]
+    candidates.sort(key=lambda v: (v.get("cnaCheckedAt") or "", not v.get("inKEV"),
+                                    v.get("category") != "ot", v["id"]))
+    attempted = enriched = failed = no_evidence = 0
+    for v in candidates[:limit]:
+        cid = v["id"]
+        year, number = cid.split("-")[1:]
+        url = ("https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/"
+               + year + "/" + number[:-3] + "xxx/" + cid + ".json")
+        attempted += 1
+        try:
+            data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=5).decode("utf-8-sig"))
+            rows = affected.cna_affected(data, cid)
+            if rows:
+                v["affectedSystems"] = affected.combine(rows, v.get("affectedSystems"))
+                enriched += 1
+                v["cnaIdentityStatus"] = "affected evidence found"
+            else:
+                no_evidence += 1
+                v["cnaIdentityStatus"] = "no explicit affected product evidence"
+        except Exception:
+            failed += 1
+            v["cnaIdentityStatus"] = "retrieval or validation failed"
+        v["cnaCheckedAt"] = NOW.isoformat(timespec="seconds")
+        if failed >= 10 and enriched == 0: break
+    STATS["cna_identity"] = {"ok": failed == 0, "count": enriched, "attempted": attempted,
+        "failed": failed, "noEvidence": no_evidence, "eligibleAtStart": len(candidates),
+        "scope": "Bounded official CVE List identity enrichment",
+        "url": "https://github.com/CVEProject/cvelistV5"}
+
+
 def epss(records):
     ids = sorted(records)
     count = 0
@@ -558,6 +595,10 @@ def main():
         backfill_identity(records)
     except Exception as e:
         STATS["identity_backfill"] = {"ok":False, "error":str(e)[:180]}
+    try:
+        backfill_cna(records)
+    except Exception as e:
+        STATS["cna_identity"] = {"ok":False, "error":str(e)[:180]}
     try:
         epss(records)
     except Exception as e:
