@@ -3,6 +3,7 @@
 Runs on GitHub Actions. Uses Python's standard library only.
 """
 import csv
+from concurrent.futures import ThreadPoolExecutor
 import ipaddress
 import csaf
 import affected
@@ -341,27 +342,36 @@ def backfill_cna(records):
     candidates.sort(key=lambda v: (v.get("cnaCheckedAt") or "", not v.get("inKEV"),
                                     v.get("category") != "ot", v["id"]))
     attempted = enriched = failed = no_evidence = 0
-    for v in candidates[:limit]:
+    def retrieve(v):
         cid = v["id"]
         year, number = cid.split("-")[1:]
         url = ("https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/"
-               + year + "/" + number[:-3] + "xxx/" + cid + ".json")
-        attempted += 1
-        try:
-            data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=5).decode("utf-8-sig"))
-            rows = affected.cna_affected(data, cid)
-            if rows:
-                v["affectedSystems"] = affected.combine(rows, v.get("affectedSystems"))
-                enriched += 1
-                v["cnaIdentityStatus"] = "affected evidence found"
-            else:
-                no_evidence += 1
-                v["cnaIdentityStatus"] = "no explicit affected product evidence"
-        except Exception:
-            failed += 1
-            v["cnaIdentityStatus"] = "retrieval or validation failed"
-        v["cnaCheckedAt"] = NOW.isoformat(timespec="seconds")
-        if failed >= 10 and enriched == 0: break
+               + year + "/" + (number[:-3] or "0") + "xxx/" + cid + ".json")
+        data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=5).decode("utf-8-sig"))
+        return affected.cna_affected(data, cid)
+
+    # Small batches bound concurrent requests and stop on a sustained outage.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for offset in range(0, min(limit, len(candidates)), 32):
+            batch = candidates[offset:min(offset+32, limit)]
+            futures = [pool.submit(retrieve, v) for v in batch]
+            for v, future in zip(batch, futures):
+                attempted += 1
+                try:
+                    rows = future.result()
+                    retained = [a for a in v.get("affectedSystems", []) if a.get("source") != "CVE CNA"]
+                    v["affectedSystems"] = affected.combine(retained, rows)
+                    if rows:
+                        enriched += 1
+                        v["cnaIdentityStatus"] = "affected evidence found"
+                    else:
+                        no_evidence += 1
+                        v["cnaIdentityStatus"] = "no explicit affected product evidence"
+                except Exception:
+                    failed += 1
+                    v["cnaIdentityStatus"] = "retrieval or validation failed"
+                v["cnaCheckedAt"] = NOW.isoformat(timespec="seconds")
+            if failed >= 10 and failed / attempted >= 0.5: break
     STATS["cna_identity"] = {"ok": failed == 0, "count": enriched, "attempted": attempted,
         "failed": failed, "noEvidence": no_evidence, "eligibleAtStart": len(candidates),
         "scope": "Bounded official CVE List identity enrichment",
