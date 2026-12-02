@@ -12,16 +12,16 @@ permissions:
   contents: write
 concurrency:
   group: zeroguard-intelligence-v6-bounded
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 24
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Unit tests
@@ -29,6 +29,7 @@ jobs:
       - name: Fetch authoritative sources
         env:
           NVD_DAYS: '7'
+          GH_ADVISORY_TOKEN: ${{ github.token }}
         run: python scripts/ingest.py
       - name: Validate generated data
         run: python scripts/validate.py
