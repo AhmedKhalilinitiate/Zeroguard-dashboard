@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const m=require('../v10-core.js');
+const a={id:'CVE-2026-1234',inKEV:false,epss:.1,affectedSystems:[{name:'Relay',version:'1'}]};
+const b={...a,inKEV:true,epss:.4,affectedSystems:[{name:'Relay',version:'2'}]};
+assert.deepEqual(m.compare([m.signature(a)],[m.signature(b)]).map(x=>x.type),['New KEV membership','Affected evidence changed','EPSS moved ≥10 percentage points']);
+assert.equal(m.compare([m.signature(a)],[])[0].type,'Absent from current dataset — verify');
+assert.equal(m.compare([m.signature(a)],[m.signature(a)]).length,0);
+const p=m.portfolio([{site:'A',quantity:4,version:''},{site:'A',quantity:2,version:'1.0'}],{x:{dueDate:'2026-01-01',status:'Under investigation'}},'2026-12-02');
+assert.deepEqual(p.sites,[{site:'A',lines:2,quantity:6,missingVersion:1}]);assert.equal(p.overdue,1);
+const ctx={};ctx.self=ctx;ctx.importScripts=()=>vm.runInContext(fs.readFileSync('matcher.js','utf8'),ctx);let response;ctx.postMessage=x=>response=x;vm.createContext(ctx);vm.runInContext(fs.readFileSync('asset-worker.js','utf8'),ctx);
+ctx.onmessage({data:{assets:[],cves:[],options:{}}});assert.equal(response.result.assets,0);
+console.log('V10 core and worker runtime: PASS');
