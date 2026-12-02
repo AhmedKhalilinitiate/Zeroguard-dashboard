@@ -47,7 +47,7 @@ async function fetchData(manual=false){
   if(!res.ok)throw Error("HTTP "+res.status);
   const data=verify(await res.json());
   state.data=data;render();
-  document.dispatchEvent(new CustomEvent("zeroguard:feed",{detail:{vulnerabilities:data.vulnerabilities.filter(v=>!v.nvdRejected&&(v.source||[]).length)}}));
+  document.dispatchEvent(new CustomEvent("zeroguard:feed",{detail:{generatedAt:data.generatedAt,sources:data.sources,vulnerabilities:data.vulnerabilities.filter(v=>!v.nvdRejected&&(v.source||[]).length),allVulnerabilities:data.vulnerabilities}}));
   const hours=freshness()/3600000;
   status(hours<12,"Snapshot "+(hours<12?"current":"outdated"));
   $("last-updated").textContent="Last ingested: "+date(data.generatedAt)+" UTC";
@@ -109,7 +109,7 @@ function renderOverview(){
  const preview=$("source-preview");clear(preview);
  const sources=Object.entries(d?.sources||{}).filter(([k])=>k!=="rss").slice(0,7);
  if(!sources.length)preview.append(empty("No source status yet."));
- for(const [name,val] of sources){const row=element("div","health-row");append(row,element("span","",name.replace("rss_","")),badge(val.ok?"Responded":"Failed",val.ok?"green":"red"));preview.append(row);}
+ for(const [name,val] of sources){const row=element("div","health-row");append(row,element("span","",name.replace("rss_","")),badge(val.partial?"Partial":val.ok?"Responded":"Failed",val.ok?"green":val.partial?"":"red"));preview.append(row);}
  const news=$("advisory-preview");clear(news);
  const recent=(d?.advisories?.length?d.advisories:d?.articles||[]).slice(0,5);
  if(!recent.length)news.append(empty("No current articles available."));
@@ -206,7 +206,7 @@ function renderView(view){
  const all=state.data?.vulnerabilities||[];
  if(view==="vulnerabilities")renderTable(view,all,"vulnerability-table");
  else if(view==="exploited")renderTable(view,all.filter(v=>v.inKEV),"exploited-table");
- else if(view==="ot"){renderTable(view,all.filter(v=>category(v)==="ot"),"ot-table");const root=$("ics-list");clear(root);for(const a of (state.data?.advisories||[]).slice(0,15)){const row=element("div","compact-row");const link=element("a","",a.title);link.href=href(a.url)||"#";link.target="_blank";link.rel="noopener noreferrer";append(row,append(element("div"),link,element("small","",date(a.date))));root.append(row);}if(!root.childNodes.length)root.append(empty("CISA ICS RSS feed not available."));}
+ else if(view==="ot"){renderTable(view,all.filter(v=>category(v)==="ot"),"ot-table");const root=$("ics-list");clear(root);for(const a of (state.data?.advisories||[]).slice(0,15)){const row=element("div","compact-row");const link=element("a","",a.title);link.href=href(a.url)||"#";link.target="_blank";link.rel="noopener noreferrer";append(row,append(element("div"),link,element("small","",date(a.date))));root.append(row);}if(!root.childNodes.length)root.append(empty("CISA CSAF advisory data not available."));}
  else if(view==="advisories")renderArticles("article-list",state.data?.articles||[]);
  else if(view==="iocs")renderIOCs();
  else if(view==="emerging")renderReports();
