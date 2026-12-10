@@ -2,6 +2,7 @@
 (() => {
 "use strict";
 const DATA_URL = "data/intelligence.json";
+const STATUS_URL = "data/status.json";
 const POLL_INTERVAL = 15 * 60 * 1000;
 const WATCHLIST_KEY = "zg_watchlist_v6";
 const KEV_URL = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog";
@@ -36,24 +37,39 @@ function verify(d){
  for(const v of d.vulnerabilities){if(!/^CVE-\d{4}-\d{4,}$/.test(v.id))throw Error("Invalid CVE identity");}
  return {...d,vulnerabilities:d.vulnerabilities.filter(v=>!v.nvdRejected&&(v.source||[]).length)};
 }
+function reportSnapshot(data){
+ const hours=freshness()/3600000;
+  status(hours<12,"Snapshot "+(hours<12?"current":"outdated"));
+  $("last-updated").textContent="Last ingested: "+date(data.generatedAt)+" UTC";
+  $("overview-time").textContent=data.generatedAt.replace("T"," ").replace(/:\d{2}Z$/," UTC");
+  const unavailable=Object.entries(data.sources).filter(([key,val])=>key!=="rss"&&!val.ok).map(([key])=>key);
+  $("notice").textContent=hours>=12?"Warning: snapshot is "+Math.floor(hours)+" hours old. Source health may show why.":unavailable.length?"Partial refresh: unavailable feeds: "+unavailable.join(", ")+". Existing enrichment may be older than the snapshot.":"";
+}
 async function fetchData(manual=false){
  if(state.busy)return;
  state.busy=true;$("refresh-button").disabled=true;
  if(manual)$("notice").textContent="";
  try{
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
-  let res;
-  try{res=await fetch(DATA_URL+"?v="+Date.now(),{cache:"no-store",signal:controller.signal});}finally{clearTimeout(timer);}
-  if(!res.ok)throw Error("HTTP "+res.status);
-  const data=verify(await res.json());
+  let data;
+  try{
+   if(!manual && state.data){
+    // Revalidate metadata first; do not transfer the unchanged full snapshot.
+    try{
+     const manifest=await fetch(STATUS_URL,{cache:"no-cache",signal:controller.signal});
+     if(manifest.ok && (await manifest.json()).generatedAt===state.data.generatedAt){
+      reportSnapshot(state.data);
+      return;
+     }
+    }catch(err){if(controller.signal.aborted)throw err;}
+   }
+   const res=await fetch(DATA_URL,{cache:"no-cache",signal:controller.signal});
+   if(!res.ok)throw Error("HTTP "+res.status);
+   data=verify(await res.json());
+  }finally{clearTimeout(timer);}
   state.data=data;render();
   document.dispatchEvent(new CustomEvent("zeroguard:feed",{detail:{generatedAt:data.generatedAt,sources:data.sources,vulnerabilities:data.vulnerabilities.filter(v=>!v.nvdRejected&&(v.source||[]).length),allVulnerabilities:data.vulnerabilities}}));
-  const hours=freshness()/3600000;
-  status(hours<12,"Snapshot "+(hours<12?"current":"outdated"));
-  $("last-updated").textContent="Last ingested: "+date(data.generatedAt)+" UTC";
-  $("overview-time").textContent=data.generatedAt.replace("T"," ").replace(/:\d{2}Z$/," UTC");
-  const unavailable=Object.entries(data.sources).filter(([key,val])=>key!=="rss"&&!val.ok).map(([key])=>key);
-  $("notice").textContent=hours>=12?"Warning: snapshot is "+Math.floor(hours)+" hours old. Source health may show why.":unavailable.length?"Partial refresh: unavailable feeds: "+unavailable.join(", ")+". Existing enrichment may be older than the snapshot.":"";
+  reportSnapshot(data);
  } catch(e){
   if(state.data){status(false,"Previously loaded · offline");$("notice").textContent="Could not retrieve a new snapshot: "+e.message+". Showing previously loaded data.";}
   else {status(false,"Data unavailable");$("notice").textContent="Intelligence snapshot unavailable. GitHub Actions must complete the first ingestion. Check Source health or repository Actions.";render();}
