@@ -40,6 +40,6 @@ for(const lab of engine.labs){
  assert.equal(engine.create(lab.id).completed,false,"Fresh reset must not inherit completion");
 }
 for(const track of ["foundation","security","it","ot"])assert.ok(tracks.has(track),"Missing lab category "+track);
-assert.equal(engine.labs.length,12);
+assert.equal(engine.labs.length,13);
 assert.match(engine.disclaimer,/No packets|no packets/i);
 console.log("Academy: "+handbook.entries.length+" handbook topics, "+handbook.modules.length+" lessons and "+engine.labs.length+" safe, completable labs: PASS");
