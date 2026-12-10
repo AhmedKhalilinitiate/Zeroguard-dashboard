@@ -28,6 +28,7 @@ jobs:
           node tests/ot_risk.test.cjs
           node tests/v10.test.cjs
           node tests/academy.test.cjs
+          node tests/advanced_academy.test.cjs
       - name: Install isolated DOM browser harness
         run: npm install --no-save --no-package-lock jsdom@26
       - name: Exercise application tabs and academy learning workflows
@@ -35,5 +36,6 @@ jobs:
           timeout 45s node tests/browser.test.cjs
           timeout 45s node tests/ot_substations.test.cjs
           timeout 45s node tests/academy.browser.test.cjs
+          timeout 45s node tests/advanced_academy.browser.test.cjs
       - name: Snapshot validation, when data is present
         run: python scripts/validate.py
