@@ -101,6 +101,38 @@ The tests verify the existence and internal consistency of all lessons and handb
 The exercises are **synthetic learning simulations**, not functional packet forwarding, real virtual machines, containers or internet-connected targets. They teach safe reasoning, evidence interpretation, defensive workflows and controlled remediation. They should not be represented as a full real-network emulator or a substitute for vendor-specific OT training. The offline shell requires an initial online load and supported browser service workers.
 
 
+
+## OT Creator Research, xIoT Academy and AI Defense Academy
+
+ZeroGuard now provides dedicated **OT Security**, **xIoT & Connected Systems** and **AI Security & Defensive AI** pages, alongside the general Cyber Academy and field handbook.
+
+- **xIoT:** original courses and synthetic labs covering device identity/provisioning, MQTT topic authorization, firmware signing and OTA releases, wireless commissioning, connected facilities, and lifecycle management.
+- **AI security:** original courses and lab simulations for model/tool trust boundaries, indirect prompt injection, retrieval poisoning, agent permission control, model provenance, evaluation and SOC evidence verification.
+- **OT:** additional document-first asset investigation and cyber-physical safety escalation lessons and labs.
+- **Defense-first safety model:** every learning simulation uses an internal allowlist of commands and fictional nodes. It performs no shell execution, network traffic, PLC writes, wireless probing or automated actions against real equipment.
+- **Source provenance:** the OT Academy includes a local-only creator-source review ledger, topic taxonomy, curator verification status, and rights evidence gate. The source catalog is **empty by design** until first-hand review.
+
+### Mike Holcomb content — Phase 1 status
+
+**Not researched or embedded from his live sources yet.** Live web access was disabled during this implementation; no video/channel/site catalog or redistribution rights were verified. Consequently the repository contains **no claim** to reproduce, summarize, license, or redistribute any specific Holcomb website/video material. Noncommercial use does not automatically authorize copying it. The Phase 1 audit protocol and empty catalog are in:
+
+- `docs/research/ot-creator-phase1.md`
+- `docs/research/ot-creator-source-catalog.json`
+
+The OT Academy's source reviewer can enter accurate source URLs, firsthand topic notes, review evidence, publication metadata and rights status, then export/import a JSON review ledger. This **does not fetch third-party content**, and its reviewer-entered statuses must not be mistaken for platform verification. Only appropriately reviewed and licensed media should be considered for later offline bundling. Original ZeroGuard training works independently of external training links.
+
+### Educator pathways
+
+Use dedicated pages for track-specific sequencing, open each original lesson in the Academy and complete the matching synthetic lab. Knowledge checks and lab scores remain browser-local. Keep training exports and any collected curator source notes under your organization's data-handling rules.
+
+### New checks
+
+```bash
+node tests/advanced_academy.test.cjs
+# In the GitHub CI job (requires jsdom@26):
+node tests/advanced_academy.browser.test.cjs
+```
+
 ## Deployment
 
 1. In GitHub **Settings → Pages**, select **GitHub Actions** as the build/deployment source.

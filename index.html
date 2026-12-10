@@ -5,7 +5,7 @@
 <meta name="description" content="ZeroGuard threat intelligence dashboard with verified KEV, CVSS, EPSS and operational technology advisories.">
 <title>ZeroGuard V10 | OT Cyber Intelligence & Assurance</title>
 <link rel="icon" href="logo.png"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="academy.css">
-<script src="academy-data.js" defer></script><script src="lab-data.js" defer></script><script src="lab-engine.js" defer></script><script src="v10-core.js" defer></script><script src="v10-ui.js" defer></script><script src="matcher.js" defer></script><script src="app.js" defer></script><script src="xlsx.js" defer></script><script src="ot-risk.js" defer></script><script src="assets.js" defer></script><script src="academy.js" defer></script>
+<script src="academy-data.js" defer></script><script src="lab-data.js" defer></script><script src="advanced-curriculum.js" defer></script><script src="lab-engine.js" defer></script><script src="source-ledger.js" defer></script><script src="v10-core.js" defer></script><script src="v10-ui.js" defer></script><script src="matcher.js" defer></script><script src="app.js" defer></script><script src="xlsx.js" defer></script><script src="ot-risk.js" defer></script><script src="assets.js" defer></script><script src="academy.js" defer></script><script src="academy-tracks.js" defer></script>
 </head><body>
 <div class="shell">
 <aside class="sidebar" id="sidebar">
@@ -13,7 +13,7 @@
 <div class="nav-label">WORKSPACE</div>
 <nav aria-label="Primary"><button class="nav active" data-view="overview">▦ &nbsp; Overview</button><button class="nav" data-view="assets">⬡ &nbsp; Asset exposure</button><button class="nav" data-view="vulnerabilities">▤ &nbsp; Vulnerabilities</button><button class="nav" data-view="exploited">◈ &nbsp; Known exploited</button><button class="nav" data-view="ot">⌁ &nbsp; OT / ICS</button><button class="nav" data-view="advisories">≋ &nbsp; News & advisories</button><button class="nav" data-view="emerging">◉ &nbsp; Emerging reports</button><button class="nav" data-view="iocs">◎ &nbsp; IOC intelligence</button><button class="nav" data-view="bookmarks">☆ &nbsp; Watchlist</button></nav>
 <div class="nav-label">LEARN & PRACTICE</div>
-<nav aria-label="Learning and labs"><button class="nav" data-view="academy">🎓 &nbsp; Cyber Academy</button><button class="nav" data-view="knowledge">▣ &nbsp; Defender Handbook</button><button class="nav" data-view="labs">⌘ &nbsp; IT & OT Labs</button><button class="nav" data-view="toolbox">⚙ &nbsp; Network Tools</button></nav>
+<nav aria-label="Learning and labs"><button class="nav" data-view="academy">🎓 &nbsp; Cyber Academy</button><button class="nav" data-view="ot-academy">⚡ &nbsp; OT Security Academy</button><button class="nav" data-view="xiot-academy">◈ &nbsp; xIoT Academy</button><button class="nav" data-view="ai-academy">✧ &nbsp; AI Defense Academy</button><button class="nav" data-view="knowledge">▣ &nbsp; Defender Handbook</button><button class="nav" data-view="labs">⌘ &nbsp; IT & OT Labs</button><button class="nav" data-view="toolbox">⚙ &nbsp; Network Tools</button></nav>
 <div class="nav-label">PLATFORM</div><nav><button class="nav" data-view="health">◷ &nbsp; Source health</button><button class="nav" data-view="about">ⓘ &nbsp; How to use</button></nav>
 <div class="side-bottom"><div class="dotline"><span class="dot" id="status-dot"></span><span id="status-name">Checking source...</span></div><small id="last-updated">No dataset received</small><div class="byline">Created by Ahmed Khalil</div></div>
 </aside>
@@ -55,6 +55,56 @@
  <div id="academy-root"></div>
  <p class="academy-footnote">ZeroGuard Academy is independent original training material, not a credential, certification or endorsement by CompTIA or other exam owners. Progress is stored locally in this browser. Export to preserve a copy.</p>
 </section>
+
+<section id="ot-academy" class="page">
+ <div class="academy-header"><div><div class="eyebrow">SPECIALIZED LEARNING / SAFETY FIRST</div><h2>OT / ICS Security Academy</h2>
+ <p class="muted">Offline original OT education: industrial networks, passive asset evidence, engineering changes, vendor access, incident coordination and substation safety.</p></div></div>
+ <div id="ot-academy-curriculum"></div>
+ <div class="panel spaced" id="holcomb-research">
+  <div class="panel-head"><h3>Phase 1 — Mike Holcomb source research & rights review</h3><span class="tag">External content not yet verified</span></div>
+  <p class="muted">ZeroGuard does not assert that it has researched or reproduced Mike Holcomb's website, playlists or videos. This review register provides an auditable way to document the actual titles, original authorship, publication dates, technical topics, lab safety and reuse permission before preparing any attributed companion material.</p>
+  <p class="muted"><strong>Noncommercial use does not automatically authorize copying or redistribution.</strong> Original ZeroGuard OT lessons and simulations remain available offline; third-party media are not downloaded, mirrored or embedded without a rights check.</p>
+  <h4>Phase milestones</h4><div id="ot-review-phases" class="ot-phase-list"></div>
+  <div class="divider"></div>
+  <div class="panel-head"><h4>Curator source-review ledger</h4><div class="actions"><button id="source-export" class="button secondary">Export sources JSON</button><button id="source-import" class="button secondary">Import sources JSON</button><input id="source-import-file" type="file" accept=".json,application/json" hidden></div></div>
+  <p id="ot-source-count" class="muted" role="status" aria-live="polite"></p><div id="ot-source-records" class="ot-source-list"></div>
+  <div id="ot-source-editor" class="ot-source-editor">
+   <h4>Add or review one source</h4>
+   <p class="muted">A source entry is curator-supplied metadata, not proof that ZeroGuard has inspected the video, website or license. Provide review evidence when changing its stage.</p>
+   <div class="ot-source-form">
+    <label>Original title <input id="source-title" type="text" maxlength="240" placeholder="Exact title copied from the original page"></label>
+    <label>Canonical HTTPS URL <input id="source-url" type="url" maxlength="1800" placeholder="https://official-author-or-video-host/..."></label>
+    <label>Content type <select id="source-kind"></select></label>
+    <label>Topic category <select id="source-category"></select></label>
+    <label>Claimed creator (verify attribution) <input id="source-creatorClaim" type="text"></label>
+    <label>Publication date (if verified) <input id="source-published" type="date"></label>
+    <label>Duration / edition <input id="source-duration" type="text" maxlength="80"></label>
+    <label>Rights assessment <select id="source-rights"></select></label>
+    <label>Curator review stage <select id="source-stage"></select></label>
+    <label>Reviewer name or team <input id="source-reviewedBy" type="text"></label>
+    <label class="span-2">Content breakdown: learning objectives, labs and safety notes <textarea id="source-notes" rows="3" placeholder="Original curator notes only. Do not paste copyrighted transcripts."></textarea></label>
+    <label class="span-2">Review evidence (e.g. checked metadata and transcript access) <textarea id="source-reviewEvidence" rows="2" placeholder="First-hand review notes and date"></textarea></label>
+    <label class="span-2">Permission or license evidence (required for redistribution review) <textarea id="source-rightsEvidence" rows="2" placeholder="Written permission, actual license clause or rights-review record"></textarea></label>
+   </div>
+   <div class="actions"><button id="source-save" class="button primary">Add source to review queue</button><button id="source-reset" class="button secondary">Clear editor</button></div>
+   <p id="source-notice" role="status" aria-live="polite" class="muted"></p>
+  </div>
+  <p class="muted">Source-review entries stay in local browser storage; export JSON to preserve them. No external website is contacted by this form. Only reviewed, appropriately licensed content should ever be bundled into an offline teaching package.</p>
+ </div>
+</section>
+<section id="xiot-academy" class="page">
+ <div class="academy-header"><div><div class="eyebrow">CONNECTED SYSTEMS / DEVICES / GATEWAYS</div><h2>xIoT & Internet of Things Security Academy</h2>
+ <p class="muted">Original device-security learning: identities, provisioning, message brokers, update signatures, wireless commissioning, operational safety and lifecycle assurance.</p></div></div>
+ <div class="academy-safety"><strong>Sandbox only.</strong> These exercises use fictional connected devices and simulated broker messages. They do not scan, commission or update real equipment.</div>
+ <div id="xiot-academy-curriculum"></div>
+</section>
+<section id="ai-academy" class="page">
+ <div class="academy-header"><div><div class="eyebrow">SECURE AI / AGENT SAFETY / ADVERSARIAL DEFENSE</div><h2>AI Cybersecurity & Defensive AI Academy</h2>
+ <p class="muted">Prepare for AI-enabled threats through practical lessons on model trust boundaries, prompt injection, poisoned retrieval, privileged tools, provenance, data protection and evidence-grounded SOC work.</p></div></div>
+ <div class="academy-safety"><strong>Safety principle.</strong> No AI in this learning track receives real secrets, production control-system permissions or live infrastructure access. Simulations show bounded, auditable decisions and human authorization.</div>
+ <div id="ai-academy-curriculum"></div>
+</section>
+
 <section id="knowledge" class="page">
  <div class="academy-header"><div><div class="eyebrow">LOCAL REFERENCE ENCYCLOPEDIA</div><h2>Defender Handbook</h2><p class="muted">Practical, searchable explanations for engineers, researchers and educators. Every entry is bundled with the dashboard; no third-party document is needed to learn these concepts.</p></div></div>
  <div class="toolbar academy-searchbar"><input id="knowledge-query" type="search" placeholder="Search protocols, security, OT, incident response…" aria-label="Search embedded handbook"><select id="knowledge-category" aria-label="Filter handbook category"></select></div>

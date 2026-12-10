@@ -101,3 +101,25 @@
 @media(max-width:800px){.academy-header{flex-direction:column}.academy-header h2{font-size:23px}.knowledge-layout{grid-template-columns:1fr}.knowledge-reader{position:static;max-height:none}.knowledge-list{max-height:300px}.lab-layout{grid-template-columns:1fr}.lab-sidebar{position:static;max-height:330px}.lab-two-col{grid-template-columns:1fr 1fr}}
 @media(max-width:590px){.lab-topbar{flex-direction:column}.lab-two-col{grid-template-columns:1fr}.lab-terminal-heading small{display:none}.lab-terminal-input{flex-wrap:wrap}.lab-terminal-input input{flex-basis:70%}.lab-terminal-input button{flex:1}.academy-tabs{gap:7px}.academy-tab{font-size:11px}.learning-grid{grid-template-columns:1fr}#academy-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.sidebar,.header,.academy-tabs,.academy-header .actions,.button,.lab-terminal-input{display:none!important}.shell{display:block}.main{padding:0}.page:not(.active){display:none}.learning-card,.panel,.knowledge-reader{break-inside:avoid;box-shadow:none}}
+
+/* Dedicated OT, xIoT and AI learning pathways; offline source-audit tools */
+.academy-track-overview{margin:8px 0 14px;font-size:13px}
+#ot-academy .learning-grid,#xiot-academy .learning-grid,#ai-academy .learning-grid{margin:15px 0 26px}
+#ot-academy .learning-card>.button,#xiot-academy .learning-card>.button,#ai-academy .learning-card>.button{margin-top:auto;align-self:flex-start}
+.ot-phase-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:13px 0 19px}
+.ot-phase-step{background:#152a3d;border:1px solid var(--border);border-radius:10px;padding:14px}
+.ot-phase-step strong{font-size:13px;color:#e0edf8;display:block;margin-bottom:9px}
+.ot-phase-step p{font-size:12px;line-height:1.6}
+.ot-source-editor{margin-top:20px;padding-top:20px;border-top:1px solid var(--border)}
+.ot-source-list{display:grid;gap:10px}
+.ot-source-record{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;border:1px solid var(--border);background:#142539;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+.ot-source-record strong{font-size:13px}
+.ot-source-record p{font-size:12px;line-height:1.55;margin:5px 0}
+.ot-source-controls{display:flex;gap:7px;flex-shrink:0;flex-wrap:wrap}
+.ot-source-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:13px 0 18px}
+.ot-source-form label{display:block;color:#c8d9ea;font-size:12px;font-weight:650;line-height:1.7}
+.ot-source-form input,.ot-source-form select,.ot-source-form textarea{width:100%;display:block;background:#15283b;border:1px solid var(--border);border-radius:9px;color:var(--ink);padding:10px;margin-top:5px;font:inherit;font-weight:400}
+.ot-source-form textarea{resize:vertical;min-height:65px}
+.ot-source-form .span-2{grid-column:1/-1}
+#source-notice{margin:10px 0;min-height:19px}
+@media(max-width:700px){.ot-source-form{grid-template-columns:1fr}.ot-source-record{flex-direction:column}.ot-phase-list{grid-template-columns:1fr}}
