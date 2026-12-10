@@ -242,5 +242,5 @@ function init(){
  for(const lab of engine.labs){if(!lab.topology.length)console.warn("Scenario missing synthetic topology",lab.id);}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
-window.ZeroGuardAcademy={cidr,openLab,runLabCommand,openLesson,openArticle,getProgress:()=>structuredClone?structuredClone(progress):JSON.parse(JSON.stringify(progress))};
+window.ZeroGuardAcademy={cidr,openLab,runLabCommand,openLesson,openArticle,getProgress:()=>typeof structuredClone==="function"?structuredClone(progress):JSON.parse(JSON.stringify(progress))};
 })();
