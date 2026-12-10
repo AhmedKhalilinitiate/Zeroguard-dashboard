@@ -81,7 +81,7 @@ function goto(view){
  state.view=view;
  document.querySelectorAll(".page").forEach(el=>el.classList.toggle("active",el.id===view));
  document.querySelectorAll(".nav").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
- const names={overview:"Executive overview",vulnerabilities:"Vulnerability explorer",assets:"Asset exposure assessment",exploited:"Known exploited",ot:"OT / ICS intelligence",advisories:"News & advisories",search:"Research search",emerging:"Emerging reports",iocs:"IOC intelligence",bookmarks:"Your watchlist",academy:"Cybersecurity Academy",knowledge:"Defender Handbook",labs:"IT & OT Cybersecurity Labs",toolbox:"Network Research Toolbox",health:"Source health",about:"About ZeroGuard"};
+ const names={overview:"Executive overview",vulnerabilities:"Vulnerability explorer",assets:"Asset exposure assessment",exploited:"Known exploited",ot:"OT / ICS intelligence",advisories:"News & advisories",search:"Research search",emerging:"Emerging reports",iocs:"IOC intelligence",bookmarks:"Your watchlist",academy:"Cybersecurity Academy","ot-academy":"OT / ICS Security Academy","xiot-academy":"xIoT & Internet of Things Academy","ai-academy":"AI Cybersecurity & Defensive AI Academy",knowledge:"Defender Handbook",labs:"IT & OT Cybersecurity Labs",toolbox:"Network Research Toolbox",health:"Source health",about:"About ZeroGuard"};
  $("view-title").textContent=names[view]||"ZeroGuard";
  $("sidebar").classList.remove("open");
  if(view!=="overview")renderView(view);
