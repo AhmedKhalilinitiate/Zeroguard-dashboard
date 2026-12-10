@@ -23,7 +23,7 @@ test("browser forms: connect, trace, fault recovery and report",()=>{
     url:"https://example.test/network-lab.html?track=it",runScripts:"outside-only"
   });
   const w=dom.window,d=w.document,$=id=>d.getElementById(id);
-  for(const name of ["network-lab-engine.js","control-lab.js","network-lab.js"]) w.eval(fs.readFileSync(path.join(root,name),"utf8"));
+  for(const name of ["network-lab-engine.js","control-lab.js","operations-lab.js","network-lab.js"]) w.eval(fs.readFileSync(path.join(root,name),"utf8"));
   const submit=id=>$(id).dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
   $("port-a").value="fw.ot";$("port-b").value="ot.sfp1";submit("cable-form");assert.match($("notice").textContent,/Cable type/);
   $("medium").value="Fiber";submit("cable-form");assert.match($("cables").textContent,/Fiber/);
@@ -67,7 +67,7 @@ test("browser controls show what was applied, stopped and rolled back",()=>{
  const root=path.resolve(__dirname,".."),file=n=>fs.readFileSync(path.join(root,n),"utf8");
  const dom=new JSDOM(file("network-lab.html"),{url:"https://example.test/network-lab.html?track=ot",runScripts:"outside-only"});
  const w=dom.window,$=id=>w.document.getElementById(id);
- for(const n of ["network-lab-engine.js","control-lab.js","network-lab.js"])w.eval(file(n));
+ for(const n of ["network-lab-engine.js","control-lab.js","operations-lab.js","network-lab.js"])w.eval(file(n));
  $("reference").click();$("control-signal").value="test";$("ids-mirror").value="IT";
  $("control-run").click();assert.match($("control-result").textContent,/Passive IDS/);
  $("fw-model").value="paloalto";$("fw-model").dispatchEvent(new w.Event("change"));
@@ -75,4 +75,40 @@ test("browser controls show what was applied, stopped and rolled back",()=>{
  assert.match($("control-result").textContent,/Control result: ips/);
  $("rollback").click();assert.equal($("control-export").disabled,true);$("control-run").click();
  assert.match($("control-result").textContent,/Control result: delivered/);w.close();
+});
+test("maintenance gates upgrade hops and exercises fail-closed plus HA routing",()=>{
+ const op=require("../operations-lab.js"),s=op.initial(),lab=model.build("ot"),cfg=lab.initial("reference");
+ const routed=lab.check(cfg,"desk","jump","HTTPS"),local=lab.check(cfg,"hmi","plc","OPC UA");
+ op.update(s,"primary","down");
+ assert.equal(op.apply(routed,s).reason,"firewall-down");
+ assert.equal(op.apply(local,s).reason,"delivered");
+ op.update(s,"peer","deploy");
+ assert.match(op.apply(routed,s).trace[1],/HA peer/);
+ assert.equal(op.apply(lab.check(cfg,"desk","plc","OPC UA"),s).reason,"policy");
+ op.update(s,"primary","up");op.update(s,"primary","backup");s.approved=true;
+ assert.match(op.update(s,"primary","install",op.versions[2]),/full flow suite/);
+ s.validated=true;
+ assert.match(op.update(s,"primary","install",op.versions[2]),/next supported hop/);
+ assert.deepEqual(op.path(op.versions[0],op.versions[3]),op.versions.slice(1));
+ op.update(s,"primary","install",op.versions[1]);assert.equal(s.validated,false);
+ assert.equal(s.primary.available,false);assert.match(op.apply(routed,s).trace[1],/HA peer/);
+ op.update(s,"primary","fail");assert.equal(s.primary.phase,"failed");
+ op.update(s,"primary","rollback");assert.equal(s.primary.version,op.versions[0]);assert.equal(s.primary.available,true);
+});
+test("architect browser view: placement, outage, trainable upgrade and flow link",()=>{
+ const root=path.resolve(__dirname,".."),file=n=>fs.readFileSync(path.join(root,n),"utf8");
+ const dom=new JSDOM(file("network-lab.html"),{url:"https://example.test/network-lab.html?mode=architect&track=it",runScripts:"outside-only"});
+ const w=dom.window,$=id=>w.document.getElementById(id);
+ for(const n of ["network-lab-engine.js","control-lab.js","operations-lab.js","network-lab.js"])w.eval(file(n));
+ assert.match($("studio-title").textContent,/IT Architecture Builder/);
+ $("device-vendor").value="Example device";$("device-form").dispatchEvent(new w.Event("submit",{cancelable:true}));
+ assert.match($("placed").textContent,/Example device/);assert.match($("network-map").textContent,/Example device/);
+ $("reference").click();$("ops-down").click();$("verify").click();
+ assert.match($("acceptance").textContent,/1\/8/);
+ $("ops-up").click();$("peer-add").click();$("ops-backup").click();$("ops-approve").checked=true;$("verify").click();
+ $("ops-install").click();assert.match($("ops-state").textContent,/Training 1.1 \/ offline/);
+ $("verify").click();assert.match($("acceptance").textContent,/8\/8/);
+ $("ops-fail").click();$("ops-rollback").click();
+ assert.match($("ops-state").textContent,/Training 1.0 \/ online/);
+ assert.equal($("coverage-link").getAttribute("href"),"standards-coverage.html?track=it");w.close();
 });

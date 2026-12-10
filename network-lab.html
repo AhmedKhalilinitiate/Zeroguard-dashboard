@@ -3,14 +3,14 @@
 <meta name="description" content="Free OT network simulator: cable devices, configure access VLANs and firewall policy, then verify synthetic traffic.">
 <title>OT Network Studio | ZeroGuard Academy</title>
 <link rel="stylesheet" href="academy-pathways.css"><link rel="stylesheet" href="network-lab.css">
-<script defer src="network-lab-engine.js"></script><script defer src="control-lab.js"></script><script defer src="network-lab.js"></script>
+<script defer src="network-lab-engine.js"></script><script defer src="control-lab.js"></script><script defer src="operations-lab.js"></script><script defer src="network-lab.js"></script>
 </head><body><a class="skip" href="#main">Skip to lab</a>
 <header><p class="kicker">ZEROGUARD ACADEMY / INTERACTIVE LAB</p><h1 id="studio-title">Security Architecture Studio</h1>
 <p id="studio-intro">Cable devices, configure segmentation, and document permitted and denied traffic for an architecture proof of concept.</p>
 <p><a href="index.html">Dashboard and Academy</a> · <a href="academy-pathways.html#architects">Architect learning path</a></p></header>
 <main id="main" tabindex="-1">
 <p id="notice" class="feedback" role="status" aria-label="Lab changes"></p>
-<nav class="controls" aria-label="Lab environments"><a id="profile-ot" href="network-lab.html?track=ot">OT commissioning lab</a><a id="profile-it" href="network-lab.html?track=it">IT enterprise POC lab</a><a href="#controls">Security devices</a><a href="standards-coverage.html" id="coverage-link">Standards coverage</a><a href="#handoff">Architect handoff</a></nav>
+<nav class="controls" aria-label="Lab environments"><a id="profile-ot" href="network-lab.html?track=ot">OT commissioning lab</a><a id="profile-it" href="network-lab.html?track=it">IT enterprise POC lab</a><a href="#devices">Device palette</a><a href="#controls">Security devices</a><a href="#operations">Failure and firmware labs</a><a href="standards-coverage.html" id="coverage-link">Standards coverage</a><a href="#handoff">Architect handoff</a></nav>
 <section class="studio" aria-labelledby="layout-title">
 <h2 id="layout-title">1. Wire the topology</h2>
 <div class="controls">
@@ -46,6 +46,7 @@
 <div id="trace" aria-live="polite"></div>
 <div class="controls"><button id="verify" type="button">Run acceptance checks</button><button id="export" type="button" disabled>Download test report</button></div>
 <div id="acceptance" aria-live="polite"></div>
+<form id="coverage-form" class="controls"><label>Assess against<select id="coverage-framework"><option value="otcc">NCA OTCC</option><option value="ecc">NCA ECC</option><option value="csf">NIST CSF</option><option value="sp53">NIST SP 800-53</option><option value="custom">Imported framework (ISA/ISO/client)</option></select></label><button type="submit">Open coverage assessment</button></form>
 </section>
 
 <section class="studio" id="controls" aria-labelledby="controls-title">
@@ -76,6 +77,20 @@
 <li><a href="https://www.solarwinds.com/network-performance-monitor">SolarWinds NPM</a> belongs in the network availability/performance role. <a href="https://www.solarwinds.com/security-event-manager">SolarWinds SEM</a> is a separate security event product. NMS reachability and SIEM event receipt are tested separately here.</li>
 <li>Endpoint containment is simulated in IT. In OT, this lab escalates to Operations instead of isolating a live control endpoint. Validate product actions and safe recovery in a separate authorized environment.</li>
 </ul></details></section>
+<section class="studio" id="devices" aria-labelledby="device-title">
+<h2 id="device-title">Device palette</h2>
+<p>Place device roles in the diagram inventory. Built-in examples are not an exhaustive vendor list. Choose a role and name any approved vendor/model. Palette placement is architecture documentation; use the actual controls and flow tests for simulated behavior.</p>
+<form class="controls" id="device-form"><label>Role<select id="device-role"></select></label><label>Vendor or model<input id="device-vendor" maxlength="90" placeholder="Vendor neutral"></label><label>Placement<select id="device-zone"></select></label><button>Place device role</button></form>
+<div class="workgrid" id="device-palette"></div><ul id="placed" aria-label="Placed role annotations"></ul></section>
+<section class="studio" id="operations" aria-labelledby="ops-title">
+<h2 id="ops-title">Failure, recovery and firmware lab</h2>
+<p>Try a primary outage without a peer, then add the prewired training peer and repeat. Compare routed failures with same-VLAN traffic. Upgrade steps below use invented training releases, not vendor firmware.</p>
+<div class="controls"><button id="peer-add" type="button">Commission training HA peer</button><label>Device<select id="ops-device"><option value="primary">Primary</option><option value="peer">HA peer</option></select></label><button id="ops-down" type="button">Take offline</button><button id="ops-up" type="button">Restore online</button></div>
+<div class="controls"><label>Next target<select id="ops-target"></select></label><button id="ops-backup" type="button">Verify recovery snapshot</button><label><span><input type="checkbox" id="ops-approve"> Approve training maintenance window</span></label></div>
+<div class="controls"><button id="ops-install" type="button">Install one hop</button><button id="ops-health" type="button">Pass restart health check</button><button id="ops-fail" type="button">Inject failed health check</button><button id="ops-rollback" type="button">Restore snapshot</button><button id="ops-report" type="button">Download maintenance evidence</button></div>
+<p id="ops-state" aria-live="polite"></p><p id="ops-path"></p><ol id="ops-log" aria-label="Recent operation events"></ol>
+<p>Check the real platform, target release, upgrade path and recovery behavior separately: <a href="https://docs.fortinet.com/upgrade-tool">Fortinet Upgrade Path Tool</a>, <a href="https://docs.paloaltonetworks.com/pan-os/11-1/pan-os-upgrade/upgrade-pan-os/upgrade-the-firewall-pan-os/upgrade-an-ha-firewall-pair">Palo Alto Networks HA upgrade guidance</a>, and <a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">NIST OT security guidance</a>. The exercise has no state synchronization or timer fidelity and does not promise uninterrupted service.</p>
+</section>
 <section class="studio" id="handoff"><h2>Architect’s POC handoff</h2>
 <p>Attach the downloaded test report to the design review. Then assign each unmodeled dependency an owner, a lab method and a pass criterion before asking a team to deploy.</p>
 <dl>

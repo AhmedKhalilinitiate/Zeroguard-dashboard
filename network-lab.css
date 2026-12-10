@@ -12,3 +12,7 @@ button:not(:disabled){cursor:pointer}button:hover:not(:disabled){background:#315
 .feedback:empty{display:none}
 
 [aria-current="page"]{color:#fff;font-weight:750;text-decoration-thickness:.2em}dt{font-weight:750;margin-top:.9rem}dd{margin:.2rem 0 .7rem;max-width:74ch}
+
+.device-card{padding:.65rem .75rem;border:1px solid #46688a;border-radius:.45rem;background:#1a3049}
+.device-card svg,#placed svg{width:1.35rem;height:1.35rem;vertical-align:middle;margin-right:.4rem;color:#a6deff}
+.device-card p{margin:.3rem 0}#placed li{overflow-wrap:anywhere}
