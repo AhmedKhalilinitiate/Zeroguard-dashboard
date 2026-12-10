@@ -15,6 +15,23 @@ let config=lab.initial(),lastPath=[],report=null,controlReport=null;
 const controls=window.ZeroGuardControlLab,baseline=controls.initial();
 let policy={...baseline};
 const ops=window.ZeroGuardOperations;let maintenance=ops.initial(),placed=[];
+const draftKey="zg-network-draft-v1:"+lab.profile;
+function saveDraft(){
+ try{sessionStorage.setItem(draftKey,JSON.stringify({config,maintenance,placed,policy}));}catch{/* session storage optional */}
+}
+function restoreDraft(){
+ try{
+   const d=JSON.parse(sessionStorage.getItem(draftKey)||"null");
+   if(!d||!Array.isArray(d.config?.links)||!Array.isArray(d.config?.rules)||!d.config.vlans||!d.config.gateways||
+      !Array.isArray(d.placed)||!d.maintenance?.primary||!d.maintenance?.peer||!d.policy)return;
+   config=d.config;maintenance=d.maintenance;placed=d.placed;policy=d.policy;
+   $("fw-model").value=policy.firewall;$("fw-manager").value=policy.manager;$("ips-policy").value=policy.pending;
+   $("ids-mirror").value=policy.ids;$("endpoint-agent").value=policy.endpoint;
+   $("siem-forward").checked=policy.siem;$("nms-watch").checked=policy.nms;$("cmc-forward").checked=policy.cmc;
+   $("ops-approve").checked=maintenance.approved;
+   active();$("challenge").textContent="Restored this tab’s "+lab.profile.toUpperCase()+" draft. Run new checks to inspect its current state.";
+ }catch{/* ignore malformed local state */}
+}
 const create=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const label=id=>lab.devices[id].name;
 const portLabel=id=>label(lab.ports[id].device)+" / "+lab.ports[id].name;
@@ -84,7 +101,7 @@ function changed(text){
  const key="zg-lab-network-check-v1:"+lab.profile;
  try{localStorage.removeItem(key);}catch{/* optional local evidence */}
  lastPath=[];report=null;$("export").disabled=true;
- $("trace").replaceChildren();$("acceptance").replaceChildren();clearControl();render();note(text);
+ $("trace").replaceChildren();$("acceptance").replaceChildren();clearControl();render();saveDraft();note(text);
 }
 const portOptions=Object.keys(lab.ports).map(p=>[p,portLabel(p)+" ("+lab.ports[p].media+")"]);
 put("port-a",portOptions);put("port-b",portOptions);$("port-b").selectedIndex=1;
@@ -123,7 +140,7 @@ submit("trace-form",()=>{
 $("verify").addEventListener("click",()=>{
  report=lab.acceptance(config).map(c=>{const r=result(c.from,c.to,c.service);return {...c,...r,pass:c.want===r.reason};});
  const passed=report.filter(x=>x.pass).length;
- maintenance.validated=passed===report.length&&[maintenance.primary,maintenance.peer].every(n=>!n.present||(n.available&&n.phase==="idle"));renderOps();
+ maintenance.validated=passed===report.length&&[maintenance.primary,maintenance.peer].every(n=>!n.present||(n.available&&n.phase==="idle"));renderOps();saveDraft();
  try{localStorage.setItem("zg-lab-network-check-v1:"+lab.profile,JSON.stringify({track:lab.profile,total:report.length,passed,at:new Date().toISOString()}));}catch{/* optional local evidence */}
  const h=create("p",passed+"/"+report.length+" acceptance checks passed.");h.className="summary-line "+(passed===report.length?"pass":"fail");
  const list=create("ol");
@@ -153,16 +170,16 @@ function resetControls(){
 put("ids-mirror",[["none","Not connected"],...Object.entries(lab.zoneNames)]);
 for(const id of ["trace-from","trace-to","trace-service","fw-manager","ips-policy","ids-mirror","endpoint-agent","control-signal","siem-forward","nms-watch","cmc-forward"])
  $(id).addEventListener("change",clearControl);
-$("fw-model").addEventListener("change",()=>{policy.firewall=get("fw-model");policy.active="observe";active();clearControl();});
+$("fw-model").addEventListener("change",()=>{policy.firewall=get("fw-model");policy.active="observe";active();clearControl();saveDraft();});
 $("push").addEventListener("click",()=>{
  policy.manager=get("fw-manager");policy.pending=get("ips-policy");
- const r=controls.push(policy);if(r.ok){active();clearControl();}note(r.message);
+ const r=controls.push(policy);if(r.ok){active();clearControl();}saveDraft();note(r.message);
 });
-$("rollback").addEventListener("click",()=>{policy.active="observe";active();clearControl();note("Rolled back to alert-only IPS.");});
+$("rollback").addEventListener("click",()=>{policy.active="observe";active();clearControl();saveDraft();note("Rolled back to alert-only IPS.");});
 $("control-run").addEventListener("click",()=>{
  const from=get("trace-from"),to=get("trace-to"),signal=get("control-signal");
  Object.assign(policy,{manager:get("fw-manager"),pending:get("ips-policy"),ids:get("ids-mirror"),endpoint:get("endpoint-agent"),siem:$("siem-forward").checked,nms:$("nms-watch").checked,cmc:$("cmc-forward").checked});
- const base=result(from,to,get("trace-service"));
+ saveDraft();const base=result(from,to,get("trace-service"));
  controlReport=controls.evaluate(base,policy,{track:lab.profile,from,to,signal,zone:lab.devices[from].net});
  lastPath=base.path;draw();
  const out=create("p","Control result: "+controlReport.decision+".");out.className="summary-line";
@@ -195,12 +212,12 @@ $("device-palette").replaceChildren(...ops.catalog.map(([key,name,examples])=>{
  card.append(h,create("p",examples),action("Select role",()=>{$("device-role").value=key;$("device-vendor").focus();}));return card;
 }));
 function renderPlaced(){
- $("placed").replaceChildren(...placed.map((d,i)=>{const li=create("li");li.append(icon(d.key),document.createTextNode(d.role+" · "+(d.vendor||"Vendor neutral")+" · "+lab.zoneNames[d.zone]),action("Remove",()=>{placed.splice(i,1);renderPlaced();draw();}));return li;}));
+ $("placed").replaceChildren(...placed.map((d,i)=>{const li=create("li");li.append(icon(d.key),document.createTextNode(d.role+" · "+(d.vendor||"Vendor neutral")+" · "+lab.zoneNames[d.zone]),action("Remove",()=>{placed.splice(i,1);renderPlaced();draw();saveDraft();}));return li;}));
 }
 submit("device-form",()=>{
  if(placed.length>=24){note("The diagram accepts up to 24 device annotations.");return;}
  const key=get("device-role"),role=ops.catalog.find(x=>x[0]===key)[1];
- placed.push({key,role,vendor:get("device-vendor").trim(),zone:get("device-zone")});renderPlaced();draw();note("Role placed as a design annotation.");
+ placed.push({key,role,vendor:get("device-vendor").trim(),zone:get("device-zone")});renderPlaced();draw();saveDraft();note("Role placed as a design annotation.");
 });
 put("ops-target",choices(ops.versions));$("ops-target").value=ops.versions[1];
 function renderOps(){
@@ -217,8 +234,8 @@ for(const [id,cmd] of Object.entries({"peer-add":"deploy","ops-down":"down","ops
  const message=ops.update(maintenance,unit,cmd,get("ops-target"));
  const after=JSON.stringify([maintenance.primary,maintenance.peer].map(({backup,...state})=>state));
  if(before!==after)changed(message);else note(message);
- renderOps();
+ renderOps();saveDraft();
 });
 $("ops-report").addEventListener("click",()=>download({model:"ZeroGuard fictional maintenance evidence",track:lab.profile,configuration:config,maintenance,checks:report},"zeroguard-"+lab.profile+"-maintenance.json"));
-render();renderOps();renderPlaced();
+restoreDraft();render();renderOps();renderPlaced();
 })();

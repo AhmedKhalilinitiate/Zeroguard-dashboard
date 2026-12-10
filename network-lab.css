@@ -16,3 +16,9 @@ button:not(:disabled){cursor:pointer}button:hover:not(:disabled){background:#315
 .device-card{padding:.65rem .75rem;border:1px solid #46688a;border-radius:.45rem;background:#1a3049}
 .device-card svg,#placed svg{width:1.35rem;height:1.35rem;vertical-align:middle;margin-right:.4rem;color:#a6deff}
 .device-card p{margin:.3rem 0}#placed li{overflow-wrap:anywhere}
+
+.worksteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:.45rem;margin:1rem 0}
+.worksteps a{border:1px solid #55738e;background:#1a3049;border-radius:.45rem;padding:.5rem .8rem;min-height:44px}
+.worksteps a:hover{background:#2b4b6b}
+.canvas:focus-visible{outline-offset:3px}.map-hint{font-size:.85rem;color:#bad2ea;margin-bottom:.3rem}
+@media(max-width:460px){.controls label,.controls select,.controls button{max-width:100%}.studio>ul,.studio>ol{padding-left:1.5rem}button,select{min-height:44px}.controls label:has(select){flex:1 1 9rem}.controls select{width:100%;min-width:0}}
