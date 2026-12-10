@@ -43,3 +43,19 @@ for(const track of ["foundation","security","it","ot"])assert.ok(tracks.has(trac
 assert.equal(engine.labs.length,13);
 assert.match(engine.disclaimer,/No packets|no packets/i);
 console.log("Academy: "+handbook.entries.length+" handbook topics, "+handbook.modules.length+" lessons and "+engine.labs.length+" safe, completable labs: PASS");
+
+const fs=require("node:fs");
+const phase1=require("../docs/research/ot-creator-source-catalog.json");
+const html=fs.readFileSync("index.html","utf8");
+const lessonIds=new Set([...handbook.modules.map(m=>m.id),...require("../advanced-curriculum.js").modules.map(m=>m.id)]);
+assert.equal(phase1.sources.length,13);
+assert.equal(new Set(phase1.sources.map(x=>x.id)).size,13);
+for(const item of phase1.sources){
+ assert.equal(new URL(item.url).protocol,"https:");
+ assert.equal(item.rights,"reference-only");
+ assert.ok(lessonIds.has(item.lesson),item.id+" must map to an existing lesson");
+ assert.ok(html.includes(item.url.replaceAll("&","&amp;")),item.id+" must appear in the Academy");
+}
+const panel=html.split('id="holcomb-research"')[1].split('</section>')[0];
+assert.doesNotMatch(panel,/<iframe|<video|<audio/i);
+console.log("Phase 1 source map and local lesson links: PASS");
