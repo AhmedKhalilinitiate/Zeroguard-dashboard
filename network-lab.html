@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Free OT network simulator: cable devices, configure access VLANs and firewall policy, then verify synthetic traffic.">
+<title>OT Network Studio | ZeroGuard Academy</title>
+<link rel="stylesheet" href="academy-pathways.css"><link rel="stylesheet" href="network-lab.css">
+<script defer src="network-lab-engine.js"></script><script defer src="network-lab.js"></script>
+</head><body><a class="skip" href="#main">Skip to lab</a>
+<header><p class="kicker">ZEROGUARD ACADEMY / INTERACTIVE LAB</p><h1 id="studio-title">Security Architecture Studio</h1>
+<p id="studio-intro">Cable devices, configure segmentation, and document permitted and denied traffic for an architecture proof of concept.</p>
+<p><a href="index.html">Dashboard and Academy</a> · <a href="academy-pathways.html#architects">Architect learning path</a></p></header>
+<main id="main" tabindex="-1">
+<p id="notice" class="feedback" role="status" aria-label="Lab changes"></p>
+<nav class="controls" aria-label="Lab environments"><a id="profile-ot" href="network-lab.html?track=ot">OT commissioning lab</a><a id="profile-it" href="network-lab.html?track=it">IT enterprise POC lab</a><a href="#handoff">Architect handoff</a></nav>
+<section class="studio" aria-labelledby="layout-title">
+<h2 id="layout-title">1. Wire the topology</h2>
+<div class="controls">
+<button id="blank" type="button">Start uncabled</button><button id="reference" type="button">Load working example</button><button id="fault" type="button">Start fault challenge</button>
+</div>
+<p id="challenge">Build from the uncabled rack, or load the example and trace a session first.</p>
+<div class="canvas"><svg id="network-map" viewBox="0 0 1000 400" role="img" aria-label="IT, DMZ and OT device topology. Links are also listed in text below."></svg></div>
+<p class="kicker">Solid = copper · dashed = fiber · bright = last traced path</p>
+<details><summary>Show cabling and acceptance brief</summary>
+<p id="wiring-brief">Connect each endpoint to its local switch. See the wiring plan if you are stuck:</p><ol id="plan"></ol>
+<p id="flow-brief">Allow only the approved cross-zone sessions.</p></details>
+<form id="cable-form" class="controls">
+<label>Port A<select id="port-a"></select></label><label>Port B<select id="port-b"></select></label>
+<label>Medium<select id="medium"><option>Copper</option><option>Fiber</option></select></label>
+<button type="submit">Connect cable</button></form>
+<ul id="cables" aria-label="Connected cables"></ul>
+</section>
+<section class="studio" aria-labelledby="configuration-title"><h2 id="configuration-title">2. Configure segmentation</h2>
+<div class="workgrid">
+<div><h3>Switch access ports</h3><p>Assign each port to one VLAN. A wrong access VLAN can leave a connected port unusable.</p>
+<form id="vlan-form" class="controls"><label>Switch port<select id="vlan-port"></select></label><label>VLAN<select id="vlan"></select></label><button>Apply VLAN</button></form>
+<p id="vlan-list"></p></div>
+<div><h3>Host routing</h3><p>Choose the gateway on each host’s subnet. The firewall has one interface per zone.</p>
+<form id="gateway-form" class="controls"><label>Endpoint<select id="host"></select></label><label>Default gateway<select id="gateway"></select></label><button>Apply gateway</button></form>
+<p id="gateway-list"></p></div></div>
+<h3>Ordered firewall policy</h3><p>The first match wins. Unmatched routed traffic is denied. Same-VLAN traffic does not traverse this firewall.</p>
+<form id="rule-form" class="controls">
+<label>Source<select id="rule-from"></select></label><label>Destination<select id="rule-to"></select></label><label>Service<select id="rule-service"></select></label><label>Action<select id="rule-action"><option value="allow">Allow</option><option value="deny">Deny</option></select></label>
+<button>Add rule</button></form><ol id="rules"></ol>
+</section>
+<section class="studio" aria-labelledby="flow-title"><h2 id="flow-title">3. Test and document traffic</h2>
+<form id="trace-form" class="controls"><label>Source<select id="trace-from"></select></label><label>Destination<select id="trace-to"></select></label><label>Service<select id="trace-service"></select></label><button>Trace session</button></form>
+<div id="trace" aria-live="polite"></div>
+<div class="controls"><button id="verify" type="button">Run acceptance checks</button><button id="export" type="button" disabled>Download test report</button></div>
+<div id="acceptance" aria-live="polite"></div>
+</section>
+
+<section class="studio" id="handoff"><h2>Architect’s POC handoff</h2>
+<p>Attach the downloaded test report to the design review. Then assign each unmodeled dependency an owner, a lab method and a pass criterion before asking a team to deploy.</p>
+<dl>
+<dt>Network firewall and segmentation · simulated here</dt><dd>Preserve the port, VLAN, route and rule evidence. Verify required flows succeed and excluded flows are stopped by policy, not by broken cabling.</dd>
+<dt>Identity, remote access and certificate trust · follow-on test</dt><dd>Verify the allowed identity, failed authentication, expired access, certificate rejection and an auditable approval trail.</dd>
+<dt>NDR, SOC and log pipeline · follow-on test</dt><dd>Prove the sensor or collector receives expected traffic and synchronized timestamps; document alert delivery and behavior during collector loss.</dd>
+<dt>Endpoint protection, NAC and IoT · follow-on test</dt><dd>Verify authorized enrollment and health reporting, handling of an unknown endpoint, and a documented recovery path.</dd>
+<dt>Application security, WAF, cloud controls and data protection · follow-on test</dt><dd>Confirm required legitimate transactions, denied out-of-policy requests, audit attribution and approved data handling using synthetic fixtures.</dd>
+<dt>Availability, restore and OT safety · follow-on test</dt><dd>Confirm vendor-supported failover and recovery against measured targets. Obtain the control owner’s sign-off before any physical testing or field changes.</dd>
+</dl>
+<p>For vendor behavior, choose an isolated, authorized emulator or vendor evaluation. <a href="https://docs.gns3.com/docs">GNS3</a> supports virtual appliances, with licensed images supplied separately where required. <a href="https://coreemu.github.io/core/">CORE</a> supports network emulation on a lab host. Neither runs inside this browser lab.</p>
+</section>
+<section><h2>What this model covers</h2><p>Port-to-port links, copper/fiber compatibility, access VLANs, fixed /24 subnets with zone gateways, ordered firewall policy, and a simplified stateful reply. There is no vendor firmware, CLI, packet capture, routing protocol, or access to real networks. A pass is a practice result, not a production design approval.</p><p><a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT architecture reference: NIST SP 800-82 Rev. 3</a></p></section>
+<noscript><p>This simulator needs JavaScript. The <a href="academy-pathways.html#architects">architecture workbook</a> does not.</p></noscript>
+</main><footer>Fictional equipment. No live traffic, accounts or uploads. Resetting the lab clears this session’s work.</footer>
+</body></html>

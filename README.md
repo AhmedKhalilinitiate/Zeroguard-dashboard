@@ -197,3 +197,7 @@ GitHub Actions (every 6h)
 ### Free learning paths
 
 The [role-based practice workbook](academy-pathways.html) works without JavaScript, a login, or a threat-intelligence download. It offers seven defensive learning paths, a cross-role tabletop and a reusable evidence worksheet. Each case pairs a learner deliverable with a self-scoring rubric and relevant primary sources. The mock records are fictional. External training may have separate eligibility or registration.
+
+### Security Architecture Studio
+
+Open the [OT commissioning lab](network-lab.html?track=ot) or the [enterprise IT POC lab](network-lab.html?track=it). Both run entirely in the browser on a fixed fictional rack. Connect copper and fiber ports, configure access VLANs and default gateways, test ordered firewall rules, trace sessions and export a repeatable JSON acceptance report. The architect handoff distinguishes simulated network controls from POCs that still require a vendor or isolated test environment. No real traffic or appliance firmware is executed.
