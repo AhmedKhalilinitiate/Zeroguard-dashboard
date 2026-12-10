@@ -57,7 +57,7 @@ const fixture={
  const expected={
   overview:"stats", assets:"asset-stats", vulnerabilities:"vulnerability-table",exploited:"exploited-table",
   ot:"ot-table",advisories:"article-list",emerging:"emerging-list",iocs:"ioc-list",
-  bookmarks:"watchlist-table",health:"health-list",about:"about"
+  bookmarks:"watchlist-table",health:"health-list",about:"about",academy:"academy",architecture:"architecture", "ot-academy":"ot-academy","xiot-academy":"xiot-academy","ai-academy":"ai-academy",labs:"labs"
  };
  for(const [view,container] of Object.entries(expected)){
   const nav=w.document.querySelector('[data-view="'+view+'"]');
@@ -68,6 +68,16 @@ const fixture={
   assert.ok(content,"Missing tab container "+view);
   assert.ok(content.textContent.trim().length>0,"Empty render for "+view);
  }
+ const menu=w.document.getElementById("mobile-menu");
+ menu.click();assert.equal(menu.getAttribute("aria-expanded"),"true");
+ w.document.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape"}));
+ assert.equal(menu.getAttribute("aria-expanded"),"false");assert.equal(w.document.activeElement,menu);
+ w.document.querySelector('[data-view="architecture"]').click();
+ assert.equal(new w.URL(w.location.href).searchParams.get("view"),"architecture");
+ assert.equal(w.document.querySelector('[data-view="architecture"]').getAttribute("aria-current"),"page");
+ assert.equal(w.document.activeElement.id,"view-title");
+ w.history.replaceState(null,"","/?view=academy");w.dispatchEvent(new w.PopStateEvent("popstate"));
+ assert.ok(w.document.getElementById("academy").classList.contains("active"));
  w.document.querySelector('[data-view="assets"]').click();
  w.document.getElementById("asset-quick-query").value="Siemens";
  w.document.getElementById("asset-quick-button").click();

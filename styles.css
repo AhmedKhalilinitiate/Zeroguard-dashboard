@@ -4,3 +4,7 @@
 
 /* OT investigation workspace */
 #ot-investigations{margin-top:16px}#ot-investigations .datatable td{max-width:250px;overflow-wrap:anywhere}#ot-investigations .panel{margin-bottom:15px}.ot-case-dialog{width:min(850px,calc(100vw - 20px));max-height:90vh}.ot-case-dialog form{float:none}.ot-case-dialog form>label,.ot-form-line label{display:block;color:var(--muted);margin:12px 0}.ot-case-dialog input,.ot-case-dialog textarea,.ot-case-dialog select{width:100%;display:block;margin:5px 0 8px;padding:9px;border:1px solid var(--border);border-radius:8px;background:#17283e;color:var(--ink)}.ot-case-dialog textarea{min-height:75px}.ot-control-row{border:1px solid var(--border);padding:12px;margin:10px 0;border-radius:9px}.ot-control-row label{font-weight:650}#ot-summary{margin-bottom:12px}
+
+
+@media(max-width:800px){.sidebar:not(.open){visibility:hidden}.sidebar.open{visibility:visible;overflow:auto}#mobile-menu{min-width:44px;min-height:44px}}
+#view-title:focus-visible{outline:2px solid var(--blue);outline-offset:4px}

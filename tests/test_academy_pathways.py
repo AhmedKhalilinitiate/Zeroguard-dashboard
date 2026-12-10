@@ -40,3 +40,22 @@ class AcademyPathways(unittest.TestCase):
         lessons = [a["id"] for t, a in tags if t == "section" and a.get("class") == "lesson"]
         self.assertEqual(set(lessons) - {"worksheet"}, {"students", "soc", "engineers", "architects", "researchers", "xiot", "ai", "capstone"})
         self.assertEqual(len([1 for t, _ in tags if t == "summary"]), 8)
+
+class AcademyCredentials(unittest.TestCase):
+    def test_all_tracks_link_to_role_based_credentials(self):
+        page = Markup("academy-credentials.html")
+        ids = {a.get("id") for _, a in page.tags}
+        dashboard_links = {a.get("href") for tag, a in Markup("index.html").tags if tag == "a"}
+        for track in ("it", "ot", "xiot", "ai"):
+            self.assertIn(track, ids)
+            self.assertIn("academy-credentials.html#" + track, dashboard_links)
+        for tag, attr in page.tags:
+            if tag != "a":
+                continue
+            url = urlsplit(attr["href"])
+            if url.netloc:
+                self.assertEqual(url.scheme, "https")
+            elif url.path:
+                self.assertTrue((ROOT / url.path).is_file())
+            else:
+                self.assertIn(url.fragment, ids)

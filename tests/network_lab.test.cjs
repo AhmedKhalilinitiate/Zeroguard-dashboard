@@ -112,3 +112,18 @@ test("architect browser view: placement, outage, trainable upgrade and flow link
  assert.match($("ops-state").textContent,/Training 1.0 \/ online/);
  assert.equal($("coverage-link").getAttribute("href"),"standards-coverage.html?track=it");w.close();
 });
+test("OT/IT drafts persist separately for navigation within the tab",()=>{
+ const root=path.resolve(__dirname,".."),file=n=>fs.readFileSync(path.join(root,n),"utf8");
+ const launch=(track,seed)=>{
+  const d=new JSDOM(file("network-lab.html"),{url:"https://example.test/network-lab.html?track="+track,runScripts:"outside-only"});
+  const w=d.window;
+  if(seed)w.sessionStorage.setItem("zg-network-draft-v1:ot",seed);
+  for(const n of ["network-lab-engine.js","control-lab.js","operations-lab.js","network-lab.js"])w.eval(file(n));
+  return w;
+ };
+ const w=launch("ot"),$=id=>w.document.getElementById(id);
+ $("reference").click();$("ops-down").click();
+ const saved=w.sessionStorage.getItem("zg-network-draft-v1:ot");assert.ok(saved);w.close();
+ const repeat=launch("ot",saved);assert.match(repeat.document.getElementById("ops-state").textContent,/primary: Training 1.0 \/ offline/);repeat.close();
+ const other=launch("it",saved);assert.match(other.document.getElementById("ops-state").textContent,/primary: Training 1.0 \/ online/);other.close();
+});

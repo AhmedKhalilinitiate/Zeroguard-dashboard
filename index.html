@@ -19,7 +19,7 @@
 <div class="side-bottom"><div class="dotline"><span class="dot" id="status-dot"></span><span id="status-name">Checking source...</span></div><small id="last-updated">No dataset received</small><div class="byline">Created by Ahmed Khalil</div></div>
 </aside>
 <main class="main">
-<header class="header"><div class="header-left"><button id="mobile-menu" class="iconbutton" aria-label="Toggle navigation">☰</button><div><div class="eyebrow">SECURITY OPERATIONS / INTELLIGENCE</div><h1 id="view-title">Executive overview</h1></div></div><div class="actions"><button class="button secondary" id="global-search-open" aria-label="Search all intelligence">⌕ Search all <kbd>Ctrl K</kbd></button><span class="pill" id="sync-pill">Checking updates</span><button class="button secondary" id="export-button">↓ Export CSV</button><button class="button primary" id="refresh-button">⟳ Refresh data</button></div></header>
+<header class="header"><div class="header-left"><button id="mobile-menu" class="iconbutton" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">☰</button><div><div class="eyebrow">SECURITY OPERATIONS / INTELLIGENCE</div><h1 id="view-title" tabindex="-1">Executive overview</h1></div></div><div class="actions"><button class="button secondary" id="global-search-open" aria-label="Search all intelligence">⌕ Search all <kbd>Ctrl K</kbd></button><span class="pill" id="sync-pill">Checking updates</span><button class="button secondary" id="export-button">↓ Export CSV</button><button class="button primary" id="refresh-button">⟳ Refresh data</button></div></header>
 <div id="notice" role="status" aria-live="polite"></div>
 <section id="overview" class="page active"><div class="intro"><div><span class="eyebrow">THREAT LANDSCAPE / LIVE FEED</span><h2>Know what matters. Act on evidence.</h2><p>Exploit-confirmed intelligence, severity and likelihood indicators, and actionable context, without invented threat claims.</p></div><div class="time-widget"><span>LAST SUCCESSFUL INGESTION</span><strong id="overview-time">—</strong><small>UTC · GitHub Actions snapshot</small></div></div><div class="stats" id="stats"></div><div class="dashboard-grid"><article class="panel"><div class="panel-head"><h3>Highest-priority CVEs</h3><button class="textbutton" data-go="exploited">View all →</button></div><div id="priority-list" class="compact-list"></div></article><article class="panel"><div class="panel-head"><h3>Intelligence coverage</h3><button class="textbutton" data-go="health">Source health →</button></div><div id="source-preview"></div></article></div><div class="dashboard-grid"><article class="panel"><div class="panel-head"><h3>Latest official advisories</h3><button class="textbutton" data-go="advisories">All articles →</button></div><div id="advisory-preview" class="compact-list"></div></article><article class="panel"><div class="panel-head"><h3>Severity distribution</h3></div><div id="severity-chart"></div></article></div><div id="v10-changes" class="panel spaced"></div></section>
 <section id="search" class="page"><div class="section-head"><h2>Research across all intelligence</h2><p>Find CVEs, known affected systems, vendor advisories, emerging reports, and IP reputation indicators. Search results point directly to source records; a keyword match is not proof your specific asset is affected.</p></div><div class="panel"><div class="toolbar"><input id="global-query" type="search" aria-label="Search all intelligence" placeholder="Search a vendor, OS, package, version, CVE, technology, or IP…" autocomplete="off"><button id="global-search-button" class="button primary">Search intelligence</button></div><div id="global-results" role="status" aria-live="polite"></div></div></section>
@@ -50,6 +50,7 @@
 <section id="health" class="page"><div class="section-head"><div><h2>Source health & provenance</h2><p>Inspect the last ingestion time and individual source outcomes. Failed feeds remain visible and are not claimed to be current.</p></div></div><div id="v10-assurance" class="panel spaced"></div><div id="health-list"></div></section>
 
 <section id="academy" class="page">
+ <p class="academy-safety"><a href="academy-credentials.html#it">Vendor-neutral credential roadmap →</a> · Compare entry requirements, Academy practice and next steps.</p>
  <div class="academy-header"><div><div class="eyebrow">ZEROGUARD LEARNING / OFFLINE FIRST</div><h2>Cybersecurity Academy</h2><p class="muted">Original guided lessons, knowledge checks and synthetic hands-on exercises. Networking, defensive security, authorized assessment and OT/ICS safety. No external training website required.</p></div><div class="actions"><button id="academy-export" class="button secondary">↓ Export progress</button><button id="academy-reset" class="button secondary">Reset learning progress</button></div></div>
  <div class="academy-safety"><strong>New: free role-based workbook.</strong> <a href="academy-pathways.html">Choose your learning path</a> and practice with fictional cases, worked guidance and primary-source references.</div>
  <nav class="academy-tabs" aria-label="Academy tracks"><button class="academy-tab" data-go="ot-academy">OT</button><button class="academy-tab" data-go="xiot-academy">xIoT</button><button class="academy-tab" data-go="ai-academy">AI Defense</button><button class="academy-tab" data-go="labs">Interactive labs</button><a class="academy-tab" href="network-lab.html?track=it">IT network simulator</a></nav>
@@ -60,6 +61,7 @@
 </section>
 
 <section id="ot-academy" class="page">
+ <p class="academy-safety"><a href="academy-credentials.html#ot">Vendor-neutral credential roadmap →</a> · Compare entry requirements, Academy practice and next steps.</p>
  <div class="academy-header"><div><div class="eyebrow">SPECIALIZED LEARNING / SAFETY FIRST</div><h2>OT / ICS Security Academy</h2>
  <p class="muted">Offline original OT education: industrial networks, passive asset evidence, engineering changes, vendor access, incident coordination and substation safety.</p></div></div>
  <div id="ot-academy-curriculum"></div>
@@ -113,12 +115,14 @@
  </div>
 </section>
 <section id="xiot-academy" class="page">
+ <p class="academy-safety"><a href="academy-credentials.html#xiot">Vendor-neutral credential roadmap →</a> · Compare entry requirements, Academy practice and next steps.</p>
  <div class="academy-header"><div><div class="eyebrow">CONNECTED SYSTEMS / DEVICES / GATEWAYS</div><h2>xIoT & Internet of Things Security Academy</h2>
  <p class="muted">Original device-security learning: identities, provisioning, message brokers, update signatures, wireless commissioning, operational safety and lifecycle assurance.</p></div></div>
  <div class="academy-safety"><strong>Sandbox only.</strong> These exercises use fictional connected devices and simulated broker messages. They do not scan, commission or update real equipment.</div>
  <div id="xiot-academy-curriculum"></div>
 </section>
 <section id="ai-academy" class="page">
+ <p class="academy-safety"><a href="academy-credentials.html#ai">Vendor-neutral credential roadmap →</a> · Compare entry requirements, Academy practice and next steps.</p>
  <div class="academy-header"><div><div class="eyebrow">SECURE AI / AGENT SAFETY / ADVERSARIAL DEFENSE</div><h2>AI Cybersecurity & Defensive AI Academy</h2>
  <p class="muted">Prepare for AI-enabled threats through practical lessons on model trust boundaries, prompt injection, poisoned retrieval, privileged tools, provenance, data protection and evidence-grounded SOC work.</p></div></div>
  <div class="academy-safety"><strong>Safety principle.</strong> No AI in this learning track receives real secrets, production control-system permissions or live infrastructure access. Simulations show bounded, auditable decisions and human authorization.</div>

@@ -98,14 +98,28 @@ function bookmarkButton(id){
  b.addEventListener("click",event=>{event.stopPropagation();if(watchlist.has(id))watchlist.delete(id);else watchlist.add(id);localStorage.setItem(WATCHLIST_KEY,JSON.stringify([...watchlist]));render();});
  return b;
 }
-function goto(view){
+function setMenu(open){
+ $("sidebar").classList.toggle("open",open);
+ $("mobile-menu").setAttribute("aria-expanded",String(open));
+}
+function goto(view,{route=true,focus=true}={}){
+ if(!$(view)?.classList.contains("page"))return;
  state.view=view;
  document.querySelectorAll(".page").forEach(el=>el.classList.toggle("active",el.id===view));
- document.querySelectorAll(".nav").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
+ document.querySelectorAll(".nav").forEach(el=>{
+ const active=el.dataset.view===view;el.classList.toggle("active",active);
+ if(active)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
+ });
  const names={architecture:"Architecture Builder",overview:"Executive overview",vulnerabilities:"Vulnerability explorer",assets:"Asset exposure assessment",exploited:"Known exploited",ot:"OT / ICS intelligence",advisories:"News & advisories",search:"Research search",emerging:"Emerging reports",iocs:"IOC intelligence",bookmarks:"Your watchlist",academy:"Cybersecurity Academy","ot-academy":"OT / ICS Security Academy","xiot-academy":"xIoT & Internet of Things Academy","ai-academy":"AI Cybersecurity & Defensive AI Academy",knowledge:"Defender Handbook",labs:"IT & OT Cybersecurity Labs",toolbox:"Network Research Toolbox",health:"Source health",about:"About ZeroGuard"};
  $("view-title").textContent=names[view]||"ZeroGuard";
- $("sidebar").classList.remove("open");
+ setMenu(false);
  if(view!=="overview")renderView(view);
+ if(route){
+   const url=new URL(location.href),before=url.href;
+   if(view==="overview")url.searchParams.delete("view");else url.searchParams.set("view",view);
+   if(url.href!==before)history.pushState(null,"",url);
+ }
+ if(focus)$("view-title").focus({preventScroll:true});
 }
 function stat(label,count,subtitle,color){
  const div=element("div","stat");append(div,element("label","",label),element("strong",color||"",count.toLocaleString("en-US")),element("small","",subtitle));return div;
@@ -312,9 +326,21 @@ document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&e
 document.addEventListener("zeroguard:open-cve",e=>{goto("vulnerabilities");openDetail(e.detail.id);});
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>goto(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goto(b.dataset.go)));
-$("mobile-menu").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+$("mobile-menu").addEventListener("click",()=>{
+ const open=!$("sidebar").classList.contains("open");setMenu(open);
+ if(open)$("sidebar").querySelector(".nav.active,.nav")?.focus();
+});
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&$("sidebar").classList.contains("open")){setMenu(false);$("mobile-menu").focus();}
+});
 $("refresh-button").addEventListener("click",()=>fetchData(true));
 $("export-button").addEventListener("click",exportCSV);
+function fromURL(){
+ const requested=new URLSearchParams(location.search).get("view")||"overview";
+ goto($(requested)?.classList.contains("page")?requested:"overview",{route:false,focus:false});
+}
+window.addEventListener("popstate",fromURL);
+fromURL();
 fetchData();
 setInterval(fetchData,POLL_INTERVAL);
 })();

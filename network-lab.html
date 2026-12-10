@@ -7,17 +7,19 @@
 </head><body><a class="skip" href="#main">Skip to lab</a>
 <header><p class="kicker">ZEROGUARD ACADEMY / INTERACTIVE LAB</p><h1 id="studio-title">Security Architecture Studio</h1>
 <p id="studio-intro">Cable devices, configure segmentation, and document permitted and denied traffic for an architecture proof of concept.</p>
-<p><a href="index.html">Dashboard and Academy</a> · <a href="academy-pathways.html#architects">Architect learning path</a></p></header>
+<p><a href="index.html?view=architecture">Architecture Builder home</a> · <a href="index.html?view=academy">Academy</a> · <a href="academy-pathways.html#architects">Architect learning path</a></p></header>
 <main id="main" tabindex="-1">
 <p id="notice" class="feedback" role="status" aria-label="Lab changes"></p>
 <nav class="controls" aria-label="Lab environments"><a id="profile-ot" href="network-lab.html?track=ot">OT commissioning lab</a><a id="profile-it" href="network-lab.html?track=it">IT enterprise POC lab</a><a href="#devices">Device palette</a><a href="#controls">Security devices</a><a href="#operations">Failure and firmware labs</a><a href="standards-coverage.html" id="coverage-link">Standards coverage</a><a href="#handoff">Architect handoff</a></nav>
+<nav class="worksteps" aria-label="Simulator steps"><a href="#layout-title">1. Cable</a><a href="#configuration-title">2. Configure</a><a href="#flow-title">3. Verify</a><a href="#controls">4. Controls</a><a href="#operations">5. Recover</a><a href="#handoff">6. Hand off</a></nav>
 <section class="studio" aria-labelledby="layout-title">
 <h2 id="layout-title">1. Wire the topology</h2>
 <div class="controls">
 <button id="blank" type="button">Start uncabled</button><button id="reference" type="button">Load working example</button><button id="fault" type="button">Start fault challenge</button>
 </div>
 <p id="challenge">Build from the uncabled rack, or load the example and trace a session first.</p>
-<div class="canvas"><svg id="network-map" viewBox="0 0 1000 400" role="img" aria-label="IT, DMZ and OT device topology. Links are also listed in text below."></svg></div>
+<p class="map-hint" id="map-hint">Scroll the diagram horizontally on a narrow screen. Every cable is also listed in text below.</p>
+<div class="canvas" tabindex="0" role="region" aria-label="Scrollable topology diagram" aria-describedby="map-hint"><svg id="network-map" viewBox="0 0 1000 400" role="img" aria-label="IT, DMZ and OT device topology. Links are also listed in text below."></svg></div>
 <p class="kicker">Solid = copper · dashed = fiber · bright = last traced path</p>
 <details><summary>Show cabling and acceptance brief</summary>
 <p id="wiring-brief">Connect each endpoint to its local switch. See the wiring plan if you are stuck:</p><ol id="plan"></ol>
@@ -105,5 +107,5 @@
 </section>
 <section><h2>What this model covers</h2><p>Port-to-port links, copper/fiber compatibility, access VLANs, fixed /24 subnets with zone gateways, ordered firewall policy, a simplified stateful reply, and synthetic security-control outcomes. There is no vendor firmware, CLI, packet capture, routing protocol, or access to real networks. A pass is a practice result, not a production design approval.</p><p><a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT architecture reference: NIST SP 800-82 Rev. 3</a></p></section>
 <noscript><p>This simulator needs JavaScript. The <a href="academy-pathways.html#architects">architecture workbook</a> does not.</p></noscript>
-</main><footer>Fictional equipment. No live traffic, accounts or uploads. Resetting the lab clears this session’s work.</footer>
+</main><footer>Fictional equipment. No live traffic, accounts or uploads. Drafts stay in this browser tab and are separate for OT and IT. Loading a preset replaces the current draft.</footer>
 </body></html>
