@@ -3,14 +3,14 @@
 <meta name="description" content="Free OT network simulator: cable devices, configure access VLANs and firewall policy, then verify synthetic traffic.">
 <title>OT Network Studio | ZeroGuard Academy</title>
 <link rel="stylesheet" href="academy-pathways.css"><link rel="stylesheet" href="network-lab.css">
-<script defer src="network-lab-engine.js"></script><script defer src="network-lab.js"></script>
+<script defer src="network-lab-engine.js"></script><script defer src="control-lab.js"></script><script defer src="network-lab.js"></script>
 </head><body><a class="skip" href="#main">Skip to lab</a>
 <header><p class="kicker">ZEROGUARD ACADEMY / INTERACTIVE LAB</p><h1 id="studio-title">Security Architecture Studio</h1>
 <p id="studio-intro">Cable devices, configure segmentation, and document permitted and denied traffic for an architecture proof of concept.</p>
 <p><a href="index.html">Dashboard and Academy</a> · <a href="academy-pathways.html#architects">Architect learning path</a></p></header>
 <main id="main" tabindex="-1">
 <p id="notice" class="feedback" role="status" aria-label="Lab changes"></p>
-<nav class="controls" aria-label="Lab environments"><a id="profile-ot" href="network-lab.html?track=ot">OT commissioning lab</a><a id="profile-it" href="network-lab.html?track=it">IT enterprise POC lab</a><a href="#handoff">Architect handoff</a></nav>
+<nav class="controls" aria-label="Lab environments"><a id="profile-ot" href="network-lab.html?track=ot">OT commissioning lab</a><a id="profile-it" href="network-lab.html?track=it">IT enterprise POC lab</a><a href="#controls">Security devices</a><a href="#handoff">Architect handoff</a></nav>
 <section class="studio" aria-labelledby="layout-title">
 <h2 id="layout-title">1. Wire the topology</h2>
 <div class="controls">
@@ -48,6 +48,34 @@
 <div id="acceptance" aria-live="polite"></div>
 </section>
 
+<section class="studio" id="controls" aria-labelledby="controls-title">
+<h2 id="controls-title">4. Test the security control chain</h2>
+<p>Use the same source, destination and service as the trace above. Start with the working example. A synthetic marker stands in for a security test event; nothing is transmitted and no vendor images or signatures are used.</p>
+<div class="controls">
+<label>Firewall profile<select id="fw-model"><option value="generic">Generic firewall</option><option value="fortinet">FortiGate concept</option><option value="paloalto">Palo Alto concept</option></select></label>
+<label>Management plane<select id="fw-manager"><option value="none">None</option><option value="fortimanager">FortiManager</option><option value="panorama">Panorama</option><option value="cmc">Nozomi CMC (sensor manager)</option></select></label>
+<label>Proposed IPS policy<select id="ips-policy"><option value="observe">Alert only</option><option value="prevent">Block test marker</option></select></label>
+<button type="button" id="push">Approve &amp; push in lab</button><button type="button" id="rollback">Roll back IPS</button></div>
+<p id="active-policy">Active IPS profile: Alert only.</p>
+<div class="controls">
+<label>Passive IDS mirror<select id="ids-mirror"></select></label>
+<label>Endpoint agent<select id="endpoint-agent"><option value="off">Not deployed</option><option value="monitor" selected>Monitor only</option><option value="contain">Request containment</option></select></label>
+<label>Test input<select id="control-signal"><option value="normal">Normal session</option><option value="test">Synthetic alert marker</option></select></label>
+</div>
+<div class="controls">
+<label><span><input type="checkbox" id="cmc-forward"> Show passive alerts in sensor console</span></label>
+<label><span><input type="checkbox" id="siem-forward" checked> Forward generated events to SIEM</span></label>
+<label><span><input type="checkbox" id="nms-watch" checked> Show network availability check</span></label>
+<button type="button" id="control-run">Run control-chain test</button><button type="button" id="control-export" disabled>Download control evidence</button>
+</div>
+<div id="control-result" aria-live="polite"></div>
+<details><summary>Product mapping and real POC boundaries</summary>
+<ul>
+<li><a href="https://www.nozominetworks.com/platform/central-management-console">Nozomi CMC</a> centrally manages Guardian sensors. It is not an inline IPS or firewall manager.</li>
+<li><a href="https://docs.fortinet.com/document/fortimanager/8.0.0/administration-guide/153046/installing-policy-packages-and-device-settings">FortiManager</a> installs policy packages/device settings to FortiGate. <a href="https://docs.paloaltonetworks.com/ngfw/help/11-2/panorama-web-interface/panorama-commit-operations">Panorama</a> commits and pushes supported Palo Alto configuration. The example uses the same simplified packet model for both; it does not validate vendor-specific syntax or features.</li>
+<li><a href="https://www.solarwinds.com/network-performance-monitor">SolarWinds NPM</a> belongs in the network availability/performance role. <a href="https://www.solarwinds.com/security-event-manager">SolarWinds SEM</a> is a separate security event product. NMS reachability and SIEM event receipt are tested separately here.</li>
+<li>Endpoint containment is simulated in IT. In OT, this lab escalates to Operations instead of isolating a live control endpoint. Validate product actions and safe recovery in a separate authorized environment.</li>
+</ul></details></section>
 <section class="studio" id="handoff"><h2>Architect’s POC handoff</h2>
 <p>Attach the downloaded test report to the design review. Then assign each unmodeled dependency an owner, a lab method and a pass criterion before asking a team to deploy.</p>
 <dl>
@@ -60,7 +88,7 @@
 </dl>
 <p>For vendor behavior, choose an isolated, authorized emulator or vendor evaluation. <a href="https://docs.gns3.com/docs">GNS3</a> supports virtual appliances, with licensed images supplied separately where required. <a href="https://coreemu.github.io/core/">CORE</a> supports network emulation on a lab host. Neither runs inside this browser lab.</p>
 </section>
-<section><h2>What this model covers</h2><p>Port-to-port links, copper/fiber compatibility, access VLANs, fixed /24 subnets with zone gateways, ordered firewall policy, and a simplified stateful reply. There is no vendor firmware, CLI, packet capture, routing protocol, or access to real networks. A pass is a practice result, not a production design approval.</p><p><a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT architecture reference: NIST SP 800-82 Rev. 3</a></p></section>
+<section><h2>What this model covers</h2><p>Port-to-port links, copper/fiber compatibility, access VLANs, fixed /24 subnets with zone gateways, ordered firewall policy, a simplified stateful reply, and synthetic security-control outcomes. There is no vendor firmware, CLI, packet capture, routing protocol, or access to real networks. A pass is a practice result, not a production design approval.</p><p><a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT architecture reference: NIST SP 800-82 Rev. 3</a></p></section>
 <noscript><p>This simulator needs JavaScript. The <a href="academy-pathways.html#architects">architecture workbook</a> does not.</p></noscript>
 </main><footer>Fictional equipment. No live traffic, accounts or uploads. Resetting the lab clears this session’s work.</footer>
 </body></html>

@@ -201,3 +201,5 @@ The [role-based practice workbook](academy-pathways.html) works without JavaScri
 ### Security Architecture Studio
 
 Open the [OT commissioning lab](network-lab.html?track=ot) or the [enterprise IT POC lab](network-lab.html?track=it). Both run entirely in the browser on a fixed fictional rack. Connect copper and fiber ports, configure access VLANs and default gateways, test ordered firewall rules, trace sessions and export a repeatable JSON acceptance report. The architect handoff distinguishes simulated network controls from POCs that still require a vendor or isolated test environment. No real traffic or appliance firmware is executed.
+
+Both tracks include a synthetic security-controls chain. An IDS on the mirrored source switch can notify a central sensor console without changing delivery; an inline IPS on an allowed routed session can stop the synthetic test marker. IT endpoint containment and OT operator escalation are different outcomes. NMS availability and SIEM forwarding are shown separately. The FortiManager/Panorama selector models compatible policy staging, activation and rollback, not vendor software.
