@@ -22,77 +22,138 @@ class IngestionTests(unittest.TestCase):
         self.assertEqual(ingest.category("Siemens","PLC","device"),"ot")
         self.assertEqual(ingest.category("Unknown","Chrome","Browser"),"consumer")
         self.assertEqual(ingest.category("Acme","Server","RCE"),"it")
+    def test_kev_agency_links_separate_and_https(self):
+        from unittest.mock import patch
+        records = {}
+        notes = "Use https://www.cisa.gov/guide. Not https://other.example/cisa or https://cisa.gov.evil.test/guide."
+        with patch.object(ingest,"fetch_json",return_value={"vulnerabilities":[{"cveID":"CVE-2026-12345","requiredAction":"Verify mitigation.","notes":notes}]}):
+            ingest.kev(records)
+        self.assertEqual(records["CVE-2026-12345"]["kevAgencyLinks"],["https://www.cisa.gov/guide"])
+        self.assertEqual(records["CVE-2026-12345"]["action"],"")
+
     def test_date(self):
         self.assertEqual(ingest.stamp("2026-10-01T07:00:00Z"),"2026-10-01")
         self.assertEqual(ingest.stamp("bad"),"")
     def test_refuse_insecure_url(self):
         with self.assertRaises(ValueError): ingest.fetch("http://example.com")
 class NvdCatchUpTests(unittest.TestCase):
-    start = "2026-11-24T00:00:00.000"
-    split = "2026-11-26T00:00:00.000"
-    end = "2026-11-28T00:00:00.000"
-    prior = "2026-11-23T23:59:59.000"
+    START = "2026-12-01T00:00:00.000"
+    END = "2026-12-02T00:00:00.000"
 
-    def run_job(self, snapshot, respond):
+    def run_job(self, previous, respond, max_requests=12, now=None):
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
-        from urllib.parse import parse_qs, urlsplit
+        from urllib.parse import parse_qsl, urlsplit
         import json
-        def fetch(url, **unused):
-            return json.dumps(respond(parse_qs(urlsplit(url).query))).encode()
-        with TemporaryDirectory() as directory:
-            data = Path(directory)
-            (data / "intelligence.json").write_text(json.dumps({"sources":{"nvd":snapshot}}))
-            with patch.object(ingest,"DATA",data), patch.object(ingest,"fetch",fetch), patch.object(ingest.time,"sleep"):
-                ingest.nvd({})
-                return dict(ingest.STATS["nvd"])
-
-    def cursor(self, end=None):
-        return {"start":self.start,"end":end or self.end,"offset":1,
-                "seenIds":["CVE-2026-10001"],"expectedTotal":4,"pageSize":2}
+        calls, records = [], {}
+        def fetch(url, **kw):
+            q = dict(parse_qsl(urlsplit(url).query))
+            self.assertEqual(kw["max_bytes"],3_000_000)
+            calls.append(q)
+            return json.dumps(respond(q)).encode()
+        end = ingest.datetime.fromisoformat(now or self.END).replace(tzinfo=ingest.timezone.utc)
+        with TemporaryDirectory() as t:
+            data = Path(t)
+            (data/"intelligence.json").write_text(json.dumps({"sources":{"nvd":previous}}))
+            with patch.object(ingest,"NOW",end),patch.object(ingest,"DATA",data),patch.object(ingest,"fetch",fetch), \
+                 patch.object(ingest.time,"sleep") as sleep,patch.dict(ingest.os.environ,{"NVD_MAX_PAGES":str(max_requests),"NVD_WINDOW_HOURS":"12"}):
+                ingest.nvd(records)
+                self.assertEqual(sleep.call_count,max(0,len(calls)-1))
+                return dict(ingest.STATS["nvd"]),calls,records
 
     @staticmethod
-    def page(request, total, *ids):
-        return {"totalResults":total,"startIndex":int(request["startIndex"][0]),
-                "vulnerabilities":[{"cve":{"id":cid}} for cid in ids]}
+    def page(q,total,*ids,when=None):
+        return {"totalResults":total,"startIndex":int(q["startIndex"]),
+                "vulnerabilities":[{"cve":{"id":i,"lastModified":when or q["lastModEndDate"]}} for i in ids]}
 
-    def test_drift_splits_range_and_verifies_contiguous_tail(self):
-        changed = self.run_job({"cursor":self.cursor(),"completedThrough":self.prior},
-          lambda q: self.page(q,5,"CVE-2026-10002"))
-        self.assertEqual(changed["completedThrough"],self.prior)
-        self.assertFalse(changed["identityLedgerVerified"])
-        self.assertEqual(changed["cursor"],{"start":self.start,"end":self.split,"offset":0,
-           "seenIds":[],"expectedTotal":None,"pageSize":2,"catchUpThrough":self.end})
-        def left(q):
-            self.assertEqual((q["lastModStartDate"][0],q["lastModEndDate"][0]),(self.start,self.split))
-            return self.page(q,2,"CVE-2026-10001","CVE-2026-10002")
-        halfway = self.run_job(changed,left)
-        self.assertTrue(halfway["partial"])
-        self.assertEqual(halfway["completedThrough"],self.split)
-        self.assertEqual(halfway["cursor"]["start"],self.split)
-        def right(q):
-            self.assertEqual((q["lastModStartDate"][0],q["lastModEndDate"][0]),(self.split,self.end))
-            return self.page(q,1,"CVE-2026-10003")
-        done = self.run_job(halfway,right)
+    def legacy(self):
+        return {"cursor":{"start":self.START,"end":self.END,"offset":2000,"pageSize":125,
+                          "seenIds":[],"expectedTotal":4652,"catchUpThrough":self.END}}
+
+    def test_large_old_cursor_replayed_as_small_slices(self):
+        result,calls,records=self.run_job(self.legacy(),lambda q:self.page(q,1,"CVE-2026-10000"))
+        self.assertEqual([q["startIndex"] for q in calls],["0","0"])
+        self.assertEqual(calls[0]["lastModStartDate"],self.START)
+        self.assertEqual(calls[1]["lastModStartDate"],calls[0]["lastModEndDate"])
+        self.assertEqual(result["completedThrough"],self.END)
+        self.assertEqual(result["coverageStart"],self.START)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["verifiedSlices"],2)
+        self.assertEqual(len(records),1)
+
+    def test_budget_retains_contiguous_watermark_then_catches_up(self):
+        first,calls,_=self.run_job(self.legacy(),lambda q:self.page(q,0),max_requests=1)
+        self.assertFalse(first["ok"])
+        self.assertEqual(first["completedThrough"],calls[0]["lastModEndDate"])
+        self.assertEqual(first["cursor"]["start"],first["completedThrough"])
+        second,more,_=self.run_job(first,lambda q:self.page(q,0),now="2026-12-02T01:00:00.000")
+        self.assertEqual(more[0]["lastModStartDate"],first["completedThrough"])
+        self.assertEqual(second["completedThrough"],"2026-12-02T01:00:00.000")
+        self.assertTrue(second["ok"])
+
+    def test_dense_window_splits_without_advancing_first(self):
+        old=self.legacy()
+        def dense(q):
+            return self.page(q,3,"CVE-2026-10001") if q["lastModEndDate"]=="2026-12-01T12:00:00.000" else self.page(q,1,"CVE-2026-10002")
+        done,calls,records=self.run_job(old,dense,max_requests=2)
+        self.assertEqual(calls[0]["lastModStartDate"],calls[1]["lastModStartDate"])
+        self.assertEqual(done["completedThrough"],"2026-12-01T06:00:00.000")
+        self.assertNotIn("CVE-2026-10001",records)
+        self.assertEqual(done["cursor"]["start"],done["completedThrough"])
+
+    def test_oversize_retries_follow_request_budget_and_resume(self):
+        def respond(q):
+            if int(q["resultsPerPage"])>62:
+                raise ValueError("source too large")
+            return self.page(q,1,"CVE-2026-10000")
+        a,calls,_=self.run_job(self.legacy(),respond,max_requests=3)
+        self.assertEqual([int(q["resultsPerPage"]) for q in calls],[250,125,62])
+        self.assertEqual(a["cursor"]["pageSize"],62)
+        b,more,_=self.run_job(a,respond,max_requests=1)
+        self.assertEqual(more[0]["resultsPerPage"],"62")
+        self.assertTrue(b["ok"])
+
+    def test_single_oversize_and_rate_limit_do_not_advance(self):
+        for error,length in [("source too large",8),("HTTP 429",1)]:
+            def fail(q):raise ValueError(error)
+            result,calls,_=self.run_job(self.legacy(),fail)
+            self.assertEqual(len(calls),length)
+            self.assertIsNone(result["completedThrough"])
+            self.assertEqual(result["cursor"]["start"],self.START)
+            self.assertIn(error,result["error"])
+
+    def test_out_of_slice_and_duplicate_records_rejected_atomically(self):
+        for bad in [lambda q:self.page(q,1,"CVE-2026-10001",when="2025-01-01T00:00:00.000"),
+                    lambda q:self.page(q,2,"CVE-2026-10001","CVE-2026-10001")]:
+            result,_,records=self.run_job(self.legacy(),bad)
+            self.assertTrue(result["partial"])
+            self.assertIsNone(result["completedThrough"])
+            self.assertEqual(records,{})
+
+    def test_minimum_timestamp_fallback_resumes_and_detects_drift(self):
+        end="2026-12-01T00:00:00.001"
+        prev={"coverageStart":self.START,"cursor":{"version":2,"start":self.START,"end":end,"catchUpThrough":end}}
+        first,_,_=self.run_job(prev,lambda q:self.page(q,2,"CVE-2026-10000"),max_requests=1,now=end)
+        self.assertEqual(first["cursor"]["offset"],1)
+        done,calls,_=self.run_job(first,lambda q:self.page(q,2,"CVE-2026-10001"),now=end)
+        self.assertEqual(calls[0]["startIndex"],"1")
         self.assertTrue(done["ok"])
-        self.assertEqual(done["completedThrough"],self.end)
-        self.assertIsNone(done["cursor"])
+        drift,_,_=self.run_job(first,lambda q:self.page(q,3,"CVE-2026-10000"),now=end)
+        self.assertIsNone(drift["completedThrough"])
+        self.assertEqual(drift["cursor"]["offset"],0)
 
-    def test_transport_failure_keeps_checkpoint(self):
-        def fail(q):
-            raise TimeoutError("upstream timeout")
-        state = self.cursor()
-        result = self.run_job({"cursor":state,"completedThrough":self.prior}, fail)
-        self.assertFalse(result["ok"])
-        self.assertEqual(result["completedThrough"],self.prior)
-        self.assertEqual({k:result["cursor"][k] for k in state},state)
+    def test_transport_failure_preserves_previous_verified_boundary(self):
+        first,_,_=self.run_job(self.legacy(),lambda q:self.page(q,0),max_requests=1)
+        def broken(q):raise TimeoutError("NVD timed out")
+        estimate,_,_=self.run_job(first,broken)
+        self.assertTrue(estimate["partial"])
+        self.assertTrue(estimate["identityLedgerVerified"])
+        self.assertEqual(estimate["completedThrough"],first["completedThrough"])
+        self.assertEqual(estimate["cursor"]["start"],first["completedThrough"])
 
-    def test_duplicate_at_minimum_width_does_not_create_zero_width_range(self):
-        end = "2026-11-24T00:00:01.000"
-        result = self.run_job({"cursor":self.cursor(end),"completedThrough":self.prior},
-          lambda q: self.page(q,4,"CVE-2026-10001"))
-        self.assertEqual(result["cursor"]["end"],end)
-        self.assertEqual(result["cursor"]["offset"],0)
-        self.assertFalse(result["identityLedgerVerified"])
+    def test_missing_paging_metadata_does_not_certify_empty_slice(self):
+        r,_,_=self.run_job(self.legacy(),lambda q:{"totalResults":0,"vulnerabilities":[]})
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["error"],"Invalid NVD page metadata")
 
-if __name__=="__main__": unittest.main()
+if __name__ == "__main__": unittest.main()
