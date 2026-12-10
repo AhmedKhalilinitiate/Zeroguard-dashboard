@@ -1,5 +1,5 @@
 /* Isolated, deterministic lab command interpreter: no shell, sockets, eval, or external requests. */
-(function(root,factory){const engine=factory(root?.ZeroGuardLabs);if(root)root.ZeroGuardLabEngine=engine;if(typeof module!=="undefined"&&module.exports)module.exports=factory(require("./lab-data.js"));})(typeof window!=="undefined"?window:null,function(catalog){
+(function(root,factory){const isNode=typeof module!=="undefined"&&!!module.exports;const catalogue=root?.ZeroGuardLabs||(isNode?require("./lab-data.js"):null);const engine=factory(catalogue);if(root)root.ZeroGuardLabEngine=engine;if(isNode)module.exports=engine;})(typeof window!=="undefined"?window:null,function(catalog){
 "use strict";
 if(!catalog||!Array.isArray(catalog.labs))throw Error("Synthetic lab catalogue is missing");
 const map=new Map(catalog.labs.map(lab=>[lab.id,lab]));
