@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 const it=new URLSearchParams(location.search).get("track")==="it";
 const lab=window.ZeroGuardNetworkLab.build(it?"it":"ot");
 $("verify").textContent="Run "+lab.acceptance(lab.initial()).length+" acceptance checks";
+$("coverage-link").href="standards-coverage.html?track="+lab.profile;
 $("profile-"+lab.profile).setAttribute("aria-current","page");
 $("studio-title").textContent=it?"IT Network Studio":"OT Network Studio";
 $("studio-intro").textContent=it?
@@ -68,6 +69,8 @@ function render(){
  $("gateway").value=config.gateways[get("host")];
 }
 function changed(text){
+ const key="zg-lab-network-check-v1:"+lab.profile;
+ try{localStorage.removeItem(key);}catch{/* optional local evidence */}
  lastPath=[];report=null;$("export").disabled=true;
  $("trace").replaceChildren();$("acceptance").replaceChildren();clearControl();render();note(text);
 }
@@ -106,6 +109,7 @@ submit("trace-form",()=>{
 $("verify").addEventListener("click",()=>{
  report=lab.acceptance(config);
  const passed=report.filter(x=>x.pass).length;
+ try{localStorage.setItem("zg-lab-network-check-v1:"+lab.profile,JSON.stringify({track:lab.profile,total:report.length,passed,at:new Date().toISOString()}));}catch{/* optional local evidence */}
  const h=create("p",passed+"/"+report.length+" acceptance checks passed.");h.className="summary-line "+(passed===report.length?"pass":"fail");
  const list=create("ol");
  for(const x of report)list.append(create("li",(x.pass?"PASS":"FAIL")+" · "+x.label+" ("+x.service+"). Expected "+x.want+"; observed "+x.reason+". "+x.trace.at(-1)));

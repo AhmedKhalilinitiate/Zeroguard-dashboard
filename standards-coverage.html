@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ZeroGuard design coverage register for Saudi NCA and NIST frameworks."><title>Architecture standards coverage | ZeroGuard</title>
+<link rel="stylesheet" href="academy-pathways.css"><link rel="stylesheet" href="network-lab.css">
+<style>
+.metrics{display:flex;gap:.6rem;flex-wrap:wrap;list-style:none;padding:0;max-width:none}
+.metrics li{margin:0;background:#1e3852;padding:.65rem;border-radius:.4rem;min-width:8rem}
+.metrics strong{display:block;font-size:1.35rem}.register{overflow:auto}.coverage-table{width:100%;border-collapse:collapse}
+.coverage-table :is(th,td){padding:.45rem .6rem;text-align:left;border-bottom:1px solid #42637d;vertical-align:top}
+.coverage-table tbody th{white-space:nowrap}.coverage-table button{margin:0}
+textarea,input:not([type=checkbox]){font:inherit;background:#102238;color:#fff;border:1px solid #7191ae;padding:.35rem;border-radius:.3rem;max-width:100%}
+.editor{display:grid;gap:.65rem;max-width:48rem}.editor label{display:grid}.editor:empty{display:none}
+</style>
+<script defer src="standards-catalog.js"></script><script defer src="standards-coverage.js"></script>
+</head><body><a class="skip" href="#main">Skip to coverage</a><header><p class="kicker">ZEROGUARD / ARCHITECTURE STUDIO</p>
+<h1>Architecture standards coverage</h1><p>See what the design exercises, what still needs evidence, and what falls outside the approved scope. This is not a certification or compliance verdict.</p>
+<p><a id="ot-lab" href="network-lab.html?track=ot">OT architecture lab</a> · <a id="it-lab" href="network-lab.html?track=it">IT architecture lab</a></p></header>
+<main id="main" tabindex="-1"><section class="studio" aria-labelledby="scope-title"><h2 id="scope-title">1. Select a baseline</h2>
+<div class="controls"><label>Design track<select id="track"><option value="ot">OT</option><option value="it">IT</option></select></label><label>Framework version<select id="framework"></select></label></div>
+<p id="source-note"></p><p id="evidence-note"></p>
+<ul id="metrics" class="metrics" aria-label="Coverage totals" aria-live="polite"></ul>
+<p>Counts are distinct IDs. “Lab evidence” means a narrow simulation demonstration. “Evidence recorded” means an architect provided an evidence reference; it is not independently verified. “Excluded” stays visible and needs a rationale and approver reference. No imported baseline is assumed complete or official.</p>
+</section>
+<section class="studio" aria-labelledby="list-title"><h2 id="list-title">2. Review requirements and gaps</h2>
+<div class="controls"><label>Search ID, family or title <input id="filter" type="search"></label><label>Show status<select id="status-filter"><option value="">All</option><option>Evidence recorded</option><option>Lab evidence</option><option>Mapped only</option><option>Open gap</option><option>Excluded</option></select></label></div>
+<form id="edit" class="editor" aria-label="Evidence editor"></form>
+<div class="register"><table class="coverage-table"><caption id="range">Requirement list</caption><thead><tr><th scope="col">Identifier</th><th scope="col">Requirement / group</th><th scope="col">Coverage</th><th scope="col">Basis</th><th scope="col">Action</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="controls"><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="export">Download coverage JSON</button></div>
+</section>
+<section class="studio"><h2>3. Bring another standard or customer baseline</h2>
+<p>Import a licensed or client-approved list of identifiers for frameworks such as ISO/IEC 27001 or ISA/IEC 62443, a tailored NIST baseline, or local sector/client requirements. Only paste references you are permitted to use. Custom rows start open until you record a mapping or evidence.</p>
+<form id="import" class="editor"><label>Framework JSON<textarea id="custom" rows="5" maxlength="250000" required placeholder='{"title":"Project baseline","version":"1","rows":[{"id":"CTRL-01","group":"Network","label":"Network boundary review"}]}'></textarea></label><div><button>Import baseline</button> <button type="button" id="remove">Remove imported baseline</button></div></form>
+<p>Data stays in this browser. Record ticket or evidence IDs, not credentials, customer details or production configurations.</p></section>
+<p id="notice" class="feedback" role="status"></p>
+<noscript><p>The register requires JavaScript. <a href="https://nca.gov.sa/en/regulatory-documents/controls-list/ecc/">Browse NCA ECC directly</a>.</p></noscript>
+</main></body></html>
