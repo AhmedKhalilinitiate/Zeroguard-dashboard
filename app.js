@@ -6,6 +6,36 @@ const STATUS_URL = "data/status.json";
 const POLL_INTERVAL = 15 * 60 * 1000;
 const WATCHLIST_KEY = "zg_watchlist_v6";
 const KEV_URL = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog";
+function kevRecommendation(text){
+ const t=String(text||"").trim();
+ if(!t)return "Open the CISA catalog for the current action.";
+ if(/end[- ]of[- ]life.*disconnect|disconnect.*end[- ]of[- ]life/i.test(t))return "Plan safe disconnection if the end-of-life product is still in use.";
+ if(/forensics|triage/i.test(t))return "Apply vendor mitigations and review CISA’s forensics and triage requirements.";
+ if(/discontinue.*if.*unavailable/i.test(t))return "Apply the vendor’s update or mitigation. If none is available, plan to discontinue use.";
+ if(/^apply updates? per vendor/i.test(t))return "Apply the vendor update after confirming the affected version.";
+ if(/^apply mitigations? (per|in accordance with) vendor/i.test(t))return "Apply the vendor mitigation after confirming it applies.";
+ return "Review the CISA action and verify which steps apply to your asset.";
+}
+function sourceLink(label,url){
+ const safe=href(url);if(!safe)return null;
+ const link=element("a","textbutton",label+" ↗");link.href=safe;link.target="_blank";link.rel="noopener noreferrer";return link;
+}
+function kevActionPanel(v){
+ const card=element("section","kev-action-card");
+ const scope=element("p","muted",v.dueDate?"CISA catalog due date: "+date(v.dueDate)+". Check whether the directive applies to your organization.":"No CISA catalog due date in this snapshot.");
+ append(card,element("div","eyebrow","CISA KEV · AGENCY GUIDANCE"),element("h3","", "Recommended next step"),
+   element("p","kev-recommendation",kevRecommendation(v.kevAction)),scope);
+ if(v.category==="ot")card.append(element("p","muted","OT/ICS: confirm the asset and version, then coordinate testing, downtime and rollback with Operations before making a change."));
+ else card.append(element("p","muted","Confirm the asset and version before deploying a fix. Record the action and verification result."));
+ const details=element("details","kev-original");
+ details.append(element("summary","", "Read the full CISA required action"));
+ details.append(element("p","wrap",v.kevAction||"The current snapshot has no required-action text for this entry. Open the official catalog."));
+ const sources=element("div","kev-source-links");sources.append(sourceLink("Open official CISA KEV catalog",KEV_URL));
+ for(const [i,url] of (Array.isArray(v.kevAgencyLinks)?v.kevAgencyLinks:[]).slice(0,4).entries()){
+  const link=sourceLink("CISA guidance from catalog notes "+(i+1),url);if(link)sources.append(link);
+ }
+ details.append(sources);card.append(details);return card;
+}
 const $ = id => document.getElementById(id);
 const state = {data:null,view:"overview",filters:{},pages:{},busy:false,selected:null};
 let watchlist = new Set();
@@ -194,7 +224,11 @@ function renderTable(scope,rows,target){
  append(sys,element("span","vendor",v.affectedSystemLabel||"Not identified in connected sources"),element("span","product",systems.length?(systems[0].version||"")+" · "+systems[0].source:"Source evidence unavailable"));
  if(systems.length>1)sys.append(element("small","muted","+"+(systems.length-1)+" more; open CVE"));
  append(row,first,vendor,sys,element("td","",score(v.cvss)),element("td","",probability(v.epss)));
- const exploited=element("td");exploited.append(v.inKEV?badge("Confirmed", "red"):badge("Not established", ""));row.append(exploited);
+ const exploited=element("td");exploited.append(v.inKEV?badge("Confirmed", "red"):badge("Not established", ""));
+ if(scope==="exploited"&&v.inKEV){
+   const action=element("button","textbutton kev-review","View recommended action");action.setAttribute("aria-label","View recommended action for "+v.id);
+   action.addEventListener("click",()=>openDetail(v.id));exploited.append(action);
+ }row.append(exploited);
  append(row,element("td","",date(v.published||v.displayDate||v.date)),element("td","",Array.isArray(v.source)?v.source.join(", "):"—"));tbody.append(row);
  }
  if(!filtered.length){const row=element("tr");const cell=element("td","empty","No matching vulnerabilities in the loaded snapshot.");cell.colSpan=8;row.append(cell);tbody.append(row);}
@@ -205,11 +239,12 @@ function openDetail(id){
  const v=state.data?.vulnerabilities.find(row=>row.id===id);if(!v)return;
  const dialog=$("detail"),body=$("detail-body");clear(body);
  body.append(element("div","eyebrow","VULNERABILITY INTELLIGENCE"),element("h2","",v.id),element("p","muted",[manufacturerNames(v).join(", "),v.product].filter(Boolean).join(" · ")||"Source evidence"));
+ if(v.inKEV)body.append(kevActionPanel(v));
  const grid=element("div","detail-grid");
  for(const [name,value] of [["CVSS",score(v.cvss)],["EPSS 30-day",probability(v.epss)],["Known exploitation",v.inKEV?"CISA KEV confirmed":"Not confirmed by connected KEV"],["Category",v.category||"Unknown"],["Published",date(v.published||v.displayDate||v.date)],["Agency due date",date(v.dueDate)],["Ransomware use",v.ransomwareUse||"Not assessed"],["Patch deployed?","Not assessed — requires asset evidence"]]){
  const cell=element("div");append(cell,element("small","",name),element("strong","",value));grid.append(cell);
  }body.append(grid);
- for(const [title,content] of [["Description",v.description],["Verified vendor remediation",v.remediation?.details||"No vendor-specific remediation verified from connected advisories. Consult the vendor bulletin and CISA recommendations."],["CWE",Array.isArray(v.cwe)?v.cwe.join(", "):""]]){
+ for(const [title,content] of [["Description",v.description],["Verified vendor remediation",v.remediation?.details||"No product-specific fix verified in the connected advisories. Check the vendor bulletin before treating CISA guidance as a patch instruction."],["CWE",Array.isArray(v.cwe)?v.cwe.join(", "):""]]){
  if(content){body.append(element("h3","spaced",title),element("p","wrap",content));}}
  if(v.remediation?.details){
   body.append(element("p","muted","Source: "+(v.remediation.source||"CISA CSAF")+" · "+(v.remediation.category||"not classified")+" · Published/updated: "+date(v.remediation.updated)));
@@ -223,7 +258,6 @@ function openDetail(id){
  const affected=v.affectedSystems||[];
  if(!affected.length)body.append(element("p","muted","Not identified in connected sources. Check the primary vendor advisory; this does not indicate safety."));
  for(const system of affected){const block=element("div","compact-row");const info=element("div");append(info,element("strong","",system.name),element("small","",(system.version||"Version unknown")+" · "+system.source));block.append(info);if(href(system.url)){const a=element("a","textbutton","Evidence ↗");a.href=href(system.url);a.target="_blank";a.rel="noopener noreferrer";block.append(a);}body.append(block);}
- if(v.kevAction){body.append(element("h3","spaced","CISA KEV required action (agency guidance)"),element("p","wrap",v.kevAction),element("p","muted","CISA catalog guidance may be generic and does not establish an applicable vendor patch."));}
  const links=element("div","spaced");for(const [title,url] of [["Official CVE record","https://www.cve.org/CVERecord?id="+id],["Official NVD record","https://nvd.nist.gov/vuln/detail/"+id],["CISA KEV catalog",KEV_URL],["FIRST EPSS","https://www.first.org/epss/"]]){
  const link=element("a","button secondary",title+" ↗");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.style.marginRight="8px";links.append(link);
  }body.append(links);dialog.showModal();
@@ -247,7 +281,7 @@ function renderIOCs(){
 function renderHealth(){
  const root=$("health-list");clear(root);const d=state.data;if(!d){root.append(empty("No snapshot loaded. Check the GitHub Actions workflow and publish a validated snapshot."));return;}
  const header=element("div","panel");append(header,element("h3","","Dataset freshness"),element("p","muted","Ingested at "+d.generatedAt+" · "+(freshness()/3600000).toFixed(1)+" hours ago"),element("p","muted","A source failure doesn't erase past enrichment; check individual source outcomes and timestamps before taking decisions."));root.append(header);
- for(const [name,details] of Object.entries(d.sources)){const panel=element("div","panel spaced");append(panel,element("h3","",name),element("p",details.ok?"good":"risk",details.partial?"Collection incomplete":details.ok?"Collection successful":"Collection failed"),element("p","muted",details.error||""));if(details.count!==undefined)panel.append(element("p","muted","Items: "+details.count));if(details.totalResults!=null)panel.append(element("p","muted","Window progress: "+details.processed+" / "+details.totalResults));if(details.scope)panel.append(element("p","muted",details.scope));if(details.url&&href(details.url)){const a=element("a","", "Official source ↗");a.href=href(details.url);a.target="_blank";a.rel="noopener noreferrer";panel.append(a);}root.append(panel);}
+ for(const [name,details] of Object.entries(d.sources)){const panel=element("div","panel spaced");append(panel,element("h3","",name),element("p",details.ok?"good":"risk",details.partial?"Collection incomplete":details.ok?"Collection successful":"Collection failed"),element("p","muted",details.error||""));if(details.count!==undefined)panel.append(element("p","muted",(details.collectorVersion===2?"Fetched entries this run (overlap possible): ":"Items: ")+details.count));if(details.totalResults!=null)panel.append(element("p","muted","Window progress: "+details.processed+" / "+details.totalResults));if(details.scope)panel.append(element("p","muted",details.scope));if(details.url&&href(details.url)){const a=element("a","", "Official source ↗");a.href=href(details.url);a.target="_blank";a.rel="noopener noreferrer";panel.append(a);}root.append(panel);}
 }
 function renderView(view){
  const all=state.data?.vulnerabilities||[];

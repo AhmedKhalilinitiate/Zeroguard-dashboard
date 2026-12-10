@@ -14,7 +14,24 @@ assert isinstance(data["vulnerabilities"],list) and len(data["vulnerabilities"])
 nvd = data.get("sources", {}).get("nvd", {})
 if "partial" in nvd:
     assert nvd["ok"] is not nvd["partial"]
-    if nvd["partial"]:
+    if nvd.get("collectorVersion")==2:
+        origin = datetime.fromisoformat(nvd["coverageStart"])
+        watermark = datetime.fromisoformat(nvd["completedThrough"]) if nvd.get("completedThrough") else None
+        target = datetime.fromisoformat(nvd["catchUpThrough"])
+        assert origin <= target
+        if watermark is not None:
+            assert origin <= watermark <= target
+        assert nvd["identityLedgerVerified"] == bool(watermark)
+        assert isinstance(nvd["requests"],int) and 0 <= nvd["requests"] <= 100
+        if nvd["partial"]:
+            cursor = nvd["cursor"]
+            assert cursor["version"] == 2
+            assert datetime.fromisoformat(cursor["start"]) == (watermark or origin)
+            assert datetime.fromisoformat(cursor["start"]) < datetime.fromisoformat(cursor["end"]) <= target
+            assert cursor["offset"] == nvd["processed"] == len(cursor.get("seenIds",[]))
+        else:
+            assert watermark == target and nvd["cursor"] is None and nvd["lagHours"] == 0
+    elif nvd["partial"]:
         assert isinstance(nvd.get("cursor"), dict)
         assert nvd["cursor"]["offset"] == nvd["processed"]
     else:
@@ -53,3 +70,4 @@ for item in data.get("indicators",[]):
     else:
         raise AssertionError("Unknown IOC provenance: "+source)
 print("Validated",len(ids),"unique CVEs with separated official KEV guidance and CSAF remediation")
+

@@ -12,3 +12,8 @@
 /* Sticky navigation must be independently scrollable on short viewports. */
 .sidebar{height:100vh;height:100dvh;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .sidebar>.brand,.sidebar>nav,.sidebar>.nav-label,.sidebar>.side-bottom{flex-shrink:0}
+
+.kev-action-card{border:1px solid #5275a2;border-left:4px solid var(--blue);border-radius:10px;padding:14px;background:#172942;margin:14px 0}
+.kev-action-card h3{margin:.25rem 0 .45rem}.kev-recommendation{font-size:1.06rem;font-weight:680;margin:0 0 .35rem}
+.kev-original{border-top:1px solid #466383;margin-top:.7rem;padding-top:.5rem}.kev-original summary{cursor:pointer;color:#a9d5ff;font-weight:700;padding:.35rem 0}.kev-original p{margin:.4rem 0}
+.kev-review{display:block;padding:.45rem 0;text-align:left;text-decoration:underline;color:#a9d5ff}.kev-source-links{display:flex;flex-wrap:wrap;gap:.55rem 1rem}

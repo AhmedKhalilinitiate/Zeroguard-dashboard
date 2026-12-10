@@ -148,7 +148,7 @@ def kev(records):
     active = set(ids)
     for cid, old in records.items():
         if cid not in active and old.get("inKEV"):
-            old.update(inKEV=False, exploitedKnown=False, kevAction="", dueDate="", ransomwareUse="")
+            old.update(inKEV=False, exploitedKnown=False, kevAction="", kevAgencyLinks=[], dueDate="", ransomwareUse="")
             old["source"] = [x for x in old.get("source", []) if x != "CISA KEV"]
             old["affectedSystems"] = [x for x in old.get("affectedSystems", []) if x.get("source") != "CISA KEV"]
     for v in data["vulnerabilities"]:
@@ -160,6 +160,7 @@ def kev(records):
             "product": str(v.get("product") or ""),
             "description": str(v.get("shortDescription") or old.get("description") or "")[:1200],
             "kevAction": str(v.get("requiredAction") or "")[:1500],
+            "kevAgencyLinks": list(dict.fromkeys(u.rstrip(".,;)") for u in re.findall(r"https://(?:www\.)?cisa\.gov/[^\s<>\"']+", str(v.get("notes") or ""))))[:4],
             "action": (old.get("remediation") or {}).get("details", ""),
             "date": stamp(v.get("dateAdded")), "dueDate": stamp(v.get("dueDate")),
             "ransomwareUse": str(v.get("knownRansomwareCampaignUse") or "Unknown"),
@@ -175,142 +176,165 @@ def kev(records):
     return len(data["vulnerabilities"])
 
 def nvd(records):
-    # Bounded requests with a durable, fixed-window cursor. Never label a partial window complete.
-    end = NOW
-    days = max(1, min(int(os.getenv("NVD_DAYS", "7")), 90))
-    start = end - timedelta(days=days)
+    """Read small inclusive modified-time slices and advance only verified coverage."""
     base = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-    cursor = {}
-    prior_completed = None
+    days = max(1, min(int(os.getenv("NVD_DAYS", "7")), 90))
+    width = timedelta(hours=max(1, min(int(os.getenv("NVD_WINDOW_HOURS", "12")), 24)))
+    budget = max(1, min(100, int(os.getenv("NVD_MAX_PAGES", "40"))))
+    min_width = timedelta(milliseconds=1)
+    now = NOW.replace(microsecond=(NOW.microsecond // 1000) * 1000)
+    fmt = lambda d: d.astimezone(timezone.utc).replace(tzinfo=None).isoformat(timespec="milliseconds")
+
+    def parse(value):
+        if not isinstance(value, str):
+            return None
+        try:
+            d = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return d.astimezone(timezone.utc) if d.tzinfo else d.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+
+    previous = {}
     try:
-        snapshot = json.loads((DATA / "intelligence.json").read_text(encoding="utf-8"))
-        previous_nvd = snapshot.get("sources", {}).get("nvd", {})
-        cursor = previous_nvd.get("cursor") or {}
-        prior_completed = previous_nvd.get("completedThrough")
-        if not cursor and previous_nvd.get("completedThrough"):
-            start = datetime.fromisoformat(previous_nvd["completedThrough"]).replace(tzinfo=timezone.utc) - timedelta(seconds=1)
-            end = min(NOW, start + timedelta(days=days))
+        previous = json.loads((DATA / "intelligence.json").read_text(encoding="utf-8")).get("sources", {}).get("nvd") or {}
     except (OSError, ValueError):
         pass
-    fmt = lambda dt: dt.strftime("%Y-%m-%dT%H:%M:%S.000")
-    params = {"lastModStartDate": fmt(start), "lastModEndDate": fmt(end), "resultsPerPage": 250}
-    offset = 0
-    if cursor:
-        params.update(lastModStartDate=cursor["start"], lastModEndDate=cursor["end"])
-        offset = int(cursor["offset"])
-        params["resultsPerPage"] = max(1, min(250, int(cursor.get("pageSize", 250))))
-    target_end = cursor.get("catchUpThrough") or params["lastModEndDate"]
-    observed_start, observed_end = params["lastModStartDate"], params["lastModEndDate"]
-    visited = 0
-    total = None
+    cursor = previous.get("cursor") or {}
+    completed = parse(previous.get("completedThrough"))
+    origin = parse(previous.get("coverageStart")) or parse(cursor.get("start")) or completed or now - timedelta(days=days)
+    start = completed or origin
+    # A v1 offset hasn't reconciled the original interval. Replay from its oldest
+    # boundary. Never carry a mutable large-window offset into the small slices.
+    target = parse(cursor.get("catchUpThrough")) if cursor.get("version") == 2 else None
+    if not target or target <= start or target > now:
+        target = now
+    start = min(start, target)
+    preferred_ms = previous.get("preferredWindowMs")
+    preferred = width if type(preferred_ms) is not int or preferred_ms < 1 else min(width,timedelta(milliseconds=min(preferred_ms,86_400_000)))
+    end = min(start + preferred, target)
+    prior_end = parse(cursor.get("end"))
+    if cursor.get("version") == 2 and parse(cursor.get("start")) == start and prior_end and start < prior_end <= end:
+        end = prior_end
+    page_size = 250
+    if cursor.get("version") == 2 and type(cursor.get("pageSize")) is int:
+        page_size = max(1, min(page_size, cursor["pageSize"]))
+    requests = slices = visited = offset = 0
+    expected = total = None
+    ids_seen = set()
+    if cursor.get("version") == 2 and end-start <= min_width and parse(cursor.get("start")) == start and parse(cursor.get("end")) == end:
+        ledger = cursor.get("seenIds") or []
+        if (isinstance(ledger, list) and all(isinstance(v, str) and CVE.fullmatch(v) for v in ledger)
+                and len(ledger) == len(set(ledger)) == cursor.get("offset")
+                and type(cursor.get("expectedTotal")) is int and cursor["expectedTotal"] > len(ledger) > 0):
+            ids_seen, offset, expected = set(ledger), len(ledger), cursor["expectedTotal"]
     error = ""
-    changed_window = False
-    # Track every identity in this verification window, including rejected records.
-    # Legacy offsets have no identity ledger: replay the window instead of certifying it.
-    seen = set(cursor.get("seenIds", []))
-    expected_total = cursor.get("expectedTotal")
-    if offset != len(seen) or (offset and expected_total is None):
-        offset, seen, expected_total = 0, set(), None
-    max_pages = max(1, min(100, int(os.getenv("NVD_MAX_PAGES", "16"))))
-    for page in range(max_pages):
-        params["startIndex"] = offset
+    while start < target and requests < budget:
+        if requests:
+            time.sleep(6.1)
+        params = {"lastModStartDate":fmt(start), "lastModEndDate":fmt(end),
+                  "resultsPerPage":page_size, "startIndex":offset}
+        requests += 1
         try:
-            while True:
-                url = base + "?" + urllib.parse.urlencode(params)
-                try:
-                    data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=28).decode("utf-8-sig"))
-                    break
-                except ValueError as exc:
-                    if str(exc) != "source too large" or params["resultsPerPage"] == 1:
-                        raise
-                    params["resultsPerPage"] = max(1, params["resultsPerPage"] // 2)
-                    time.sleep(6)
-            batch = data["vulnerabilities"]
-            total = data["totalResults"]
-            if not isinstance(batch, list) or type(total) is not int or total < 0 or data.get("startIndex", offset) != offset:
-                raise ValueError("Invalid NVD page")
-            if not batch and offset < total and (expected_total is None or total == expected_total):
-                raise ValueError("Unexpected empty NVD page")
+            url = base + "?" + urllib.parse.urlencode(params)
+            data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=28).decode("utf-8-sig"))
+            batch, total = data.get("vulnerabilities"), data.get("totalResults")
+            if not isinstance(batch, list) or type(total) is not int or total < 0 or data.get("startIndex") != offset:
+                raise ValueError("Invalid NVD page metadata")
+            # Only use pagination when timestamps cannot be narrowed further.
+            # A verified slice normally fits in one response despite feed churn.
+            if offset == 0 and total > len(batch) and end-start > min_width and batch:
+                midpoint = start + timedelta(milliseconds=int((end-start).total_seconds()*1000)//2)
+                end, total = midpoint, None
+                continue
             ids = [(item.get("cve") or {}).get("id", "") for item in batch]
-            if (expected_total is not None and total != expected_total) or len(set(ids)) != len(ids) or seen.intersection(ids):
-                # Upstream mutation invalidates offset-based completeness; restart next run.
-                offset, seen, expected_total = 0, set(), None
-                changed_window = True
-                raise ValueError("NVD window changed; verification must restart")
-            if any(not CVE.fullmatch(cid) for cid in ids) or offset + len(ids) > total:
-                raise ValueError("Invalid NVD page identities or count")
-            expected_total = total
+            if (expected is not None and total != expected) or ids_seen.intersection(ids) or len(set(ids)) != len(ids):
+                offset, expected, ids_seen = 0, None, set()
+                raise ValueError("NVD identity/count drift in minimum-width slice; replay required")
+            if (offset + len(batch) > total or len(batch)>page_size or
+                    not batch and offset < total or any(not CVE.fullmatch(cid) for cid in ids)):
+                raise ValueError("Invalid NVD identities or page size")
+            # Records must belong to this slice. Don't grant coverage on an API
+            # response that ignores the requested time boundaries.
             for item in batch:
-                c = item.get("cve") or {}
-                cid = c.get("id", "")
-                if CVE.fullmatch(cid) and c.get("vulnStatus") in ("Rejected", "REJECT"):
-                    old = records.get(cid)
-                    if not old:
-                        old = {"id": cid, "source": [], "inKEV": False, "affectedSystems": [],
-                               "vendor": "", "product": "", "description": ""}
-                        records[cid] = old
-                    if old:
-                        old["nvdRejected"] = True
-                        old["affectedSystems"] = [x for x in old.get("affectedSystems", []) if x.get("source") != "NVD CPE"]
-                        old["source"] = [x for x in old.get("source", []) if x != "NVD"]
-                        old.update(cvss=None, vector="", cwe=[])
-                    continue
-                row = normalize_nvd(item)
-                if not row:
-                    continue
-                old = records.get(row["id"])
-                if old:
-                    old.pop("nvdRejected", None)
-                    for key in ("cvss", "vector", "modified", "published", "cwe", "references"):
-                        old[key] = row[key]
-                    if not old.get("inKEV"):
-                        old["description"] = row["description"]
-                    old["source"] = sorted(set(old.get("source", [])) | {"NVD"})
-                    other = [x for x in old.get("affectedSystems", []) if x.get("source") != "NVD CPE"]
-                    old["affectedSystems"] = affected.combine(row["affectedSystems"], other)
-                else:
-                    records[row["id"]] = row
-                visited += 1
-            seen.update(ids)
+                changed = parse(item["cve"].get("lastModified"))
+                if changed is None or not start <= changed <= end:
+                    raise ValueError("NVD returned an identity outside the verified modified-time slice")
+            for item in batch:
+                merge_nvd_item(records, item)
+            visited += len(batch)
+            ids_seen.update(ids)
+            expected = total
             offset += len(batch)
-            if offset >= total:
-                break
+            if offset == total == len(ids_seen):
+                completed = end
+                slices += 1
+                # Reuse the width that actually fit, widening gradually on quiet slices.
+                # Otherwise every new slice retries the same already-too-dense interval.
+                served_width = end-start
+                preferred = min(width, served_width*2 if total <= page_size//2 else served_width)
+                # Avoid carrying minimum-width fallback as the next ordinary window.
+                preferred = max(min(width,timedelta(minutes=15)),preferred)
+                start = end  # inclusive shared boundary; records upsert by CVE ID
+                if start == target and target < now:
+                    target = now
+                end = min(start + preferred, target)
+                offset, expected, total, ids_seen = 0, None, None, set()
+        except ValueError as exc:
+            if str(exc) == "source too large" and page_size > 1:
+                page_size = max(1, page_size // 2)
+                continue
+            error = str(exc)[:180]
+            break
         except Exception as exc:
             error = str(exc)[:180]
             break
-        if page < max_pages - 1:
-            time.sleep(6)
-    window_complete = total is not None and offset == total == len(seen) and not error
-    completed_through = observed_end if window_complete else prior_completed
-    catch_up_complete = window_complete and observed_end >= target_end
-    next_cursor = None
-    if not catch_up_complete:
-        next_start, next_end = observed_start, observed_end
-        if window_complete:
-            # Modified-date boundaries are inclusive. Retain the common instant so
-            # fractional timestamps are not lost; records are upserted by CVE ID.
-            next_start, next_end = observed_end, target_end
-            offset_next, seen_next, expected_next = 0, [], None
-        else:
-            offset_next, seen_next, expected_next = offset, sorted(seen), expected_total
-            if changed_window:
-                lo = datetime.fromisoformat(observed_start)
-                hi = datetime.fromisoformat(observed_end)
-                seconds = int((hi-lo).total_seconds())
-                if seconds >= 2:
-                    next_end = fmt(lo + timedelta(seconds=seconds//2))
-                    error = "NVD window changed; restart in a smaller date range"
-        next_cursor = {"start":next_start, "end":next_end, "offset":offset_next,
-                       "pageSize":params["resultsPerPage"], "seenIds":seen_next,
-                       "expectedTotal":expected_next, "catchUpThrough":target_end}
-    STATS["nvd"] = {"ok": catch_up_complete, "partial": not catch_up_complete, "count": visited,
-                    "totalResults": None if changed_window else total, "processed": offset, "error": error,
-                    "pageSize": params["resultsPerPage"],
-                    "uniqueProcessed": len(seen), "identityLedgerVerified": window_complete,
-                    "scope": "Fixed NVD modified window; not historical or atomic source coverage", "url": base,
-                    "windowStart": observed_start, "windowEnd": observed_end,
-                    "completedThrough": completed_through, "cursor": next_cursor}
+    lag_hours = round(max(0, (now-completed).total_seconds()/3600), 2) if completed else None
+    reached_target = completed is not None and completed >= target and not error
+    current = reached_target and completed >= now
+    new_cursor = None
+    if not reached_target:
+        new_cursor = {"version":2, "start":fmt(start), "end":fmt(end), "offset":offset,
+                      "pageSize":page_size, "catchUpThrough":fmt(target)}
+        if offset:
+            new_cursor.update(seenIds=sorted(ids_seen), expectedTotal=expected)
+    STATS["nvd"] = {"collectorVersion":2, "ok": current, "partial": not current, "count": visited,
+                    "requests":requests, "verifiedSlices":slices, "preferredWindowMs":int(preferred.total_seconds()*1000), "totalResults": total,
+                    "processed":offset, "uniqueProcessed":len(ids_seen),
+                    "windowStart":fmt(start), "windowEnd":fmt(end), "pageSize":page_size,
+                    "identityLedgerVerified": bool(completed), "coverageStart":fmt(origin),
+                    "completedThrough":fmt(completed) if completed else None,
+                    "catchUpThrough":fmt(target), "lagHours":lag_hours, "cursor":new_cursor, "error":error,
+                    "scope":"Contiguous modified-time slices from coverageStart; not all NVD history or an atomic snapshot", "url":base}
     return visited
+
+
+def merge_nvd_item(records,item):
+    c = item["cve"]
+    cid = c["id"]
+    if c.get("vulnStatus") in ("Rejected", "REJECT"):
+        old = records.setdefault(cid, {"id":cid,"source":[],"inKEV":False,"affectedSystems":[],
+                                       "vendor":"","product":"","description":""})
+        old["nvdRejected"] = True
+        old["affectedSystems"] = [x for x in old.get("affectedSystems", []) if x.get("source") != "NVD CPE"]
+        old["source"] = [x for x in old.get("source", []) if x != "NVD"]
+        old.update(cvss=None, vector="", cwe=[])
+        return
+    row = normalize_nvd(item)
+    if not row:
+        return
+    old = records.get(cid)
+    if old:
+        old.pop("nvdRejected", None)
+        for key in ("cvss", "vector", "modified", "published", "cwe", "references"):
+            old[key] = row[key]
+        if not old.get("inKEV"):
+            old["description"] = row["description"]
+        old["source"] = sorted(set(old.get("source", [])) | {"NVD"})
+        other = [x for x in old.get("affectedSystems", []) if x.get("source") != "NVD CPE"]
+        old["affectedSystems"] = affected.combine(row["affectedSystems"], other)
+    else:
+        records[cid] = row
+
 
 def backfill_identity(records):
     # Bounded official per-CVE retrieval. Prioritize KEV, then OT, then oldest
