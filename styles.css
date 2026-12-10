@@ -8,3 +8,7 @@
 
 @media(max-width:800px){.sidebar:not(.open){visibility:hidden}.sidebar.open{visibility:visible;overflow:auto}#mobile-menu{min-width:44px;min-height:44px}}
 #view-title:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+
+/* Sticky navigation must be independently scrollable on short viewports. */
+.sidebar{height:100vh;height:100dvh;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.sidebar>.brand,.sidebar>nav,.sidebar>.nav-label,.sidebar>.side-bottom{flex-shrink:0}
