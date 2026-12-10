@@ -9,7 +9,9 @@ $("studio-title").textContent=it?"IT Network Studio":"OT Network Studio";
 $("studio-intro").textContent=it?
  "Validate a fictional enterprise POC across user, DMZ and server zones. Prove approved proxy and log-collector paths work without opening a direct user-to-management path.":
  "Commission a fictional substation across IT, DMZ and control zones. Prove operator and historian traffic works without opening a direct IT-to-control path.";
-let config=lab.initial(),lastPath=[],report=null;
+let config=lab.initial(),lastPath=[],report=null,controlReport=null;
+const controls=window.ZeroGuardControlLab,baseline=controls.initial();
+let policy={...baseline};
 const create=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const label=id=>lab.devices[id].name;
 const portLabel=id=>label(lab.ports[id].device)+" / "+lab.ports[id].name;
@@ -67,7 +69,7 @@ function render(){
 }
 function changed(text){
  lastPath=[];report=null;$("export").disabled=true;
- $("trace").replaceChildren();$("acceptance").replaceChildren();render();note(text);
+ $("trace").replaceChildren();$("acceptance").replaceChildren();clearControl();render();note(text);
 }
 const portOptions=Object.keys(lab.ports).map(p=>[p,portLabel(p)+" ("+lab.ports[p].media+")"]);
 put("port-a",portOptions);put("port-b",portOptions);$("port-b").selectedIndex=1;
@@ -80,7 +82,7 @@ put("trace-from",hosts);put("trace-to",hosts);$("trace-to").value="jump";
 put("trace-service",choices(lab.services));$("trace-service").value="HTTPS";
 $("plan").replaceChildren(...lab.cablePlan.map(([a,b])=>create("li",portLabel(a)+" ↔ "+portLabel(b)+" · "+lab.ports[a].media)));
 for(const preset of ["blank","reference","fault"])$(preset).addEventListener("click",()=>{
- config=lab.initial(preset);
+ config=lab.initial(preset);resetControls();
  $("challenge").textContent={blank:"Uncabled rack. Use the cabling and acceptance brief to commission it.",reference:"Working example. Trace a flow, then try removing a cable or changing a rule.",fault:it?"Fault challenge: the proxy is reachable, but application-to-collector HTTPS fails. Trace the path, including source routing.":"Fault challenge: IT can reach the jump host, but HMI-to-relay HTTPS fails. Use the trace to find the misconfiguration."}[preset];
  changed("Scenario loaded. Previous test results cleared.");
 });
@@ -111,9 +113,48 @@ $("verify").addEventListener("click",()=>{
 });
 $("export").addEventListener("click",()=>{
  if(!report)return;
- const blob=new Blob([JSON.stringify({model:"ZeroGuard Security Architecture Studio v1",track:lab.profile,synthetic:true,configuration:config,checks:report},null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),a=create("a");a.href=url;a.download="zeroguard-"+lab.profile+"-acceptance.json";
+ download({model:"ZeroGuard Security Architecture Studio v1",track:lab.profile,synthetic:true,configuration:config,checks:report},"zeroguard-"+lab.profile+"-acceptance.json");
+});
+function download(data,filename){
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=create("a");a.href=url;a.download=filename;
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function clearControl(){
+ controlReport=null;$("control-export").disabled=true;$("control-result").replaceChildren();
+}
+function active(){
+ $("active-policy").textContent="Active IPS profile: "+(policy.active==="prevent"?"Block test marker.":"Alert only.");
+}
+function resetControls(){
+ policy={...baseline};$("fw-model").value="generic";$("fw-manager").value="none";$("ips-policy").value="observe";
+ $("ids-mirror").value="none";$("endpoint-agent").value="monitor";$("control-signal").value="normal";
+ $("siem-forward").checked=true;$("nms-watch").checked=true;$("cmc-forward").checked=false;active();
+}
+put("ids-mirror",[["none","Not connected"],...Object.entries(lab.zoneNames)]);
+for(const id of ["trace-from","trace-to","trace-service","fw-manager","ips-policy","ids-mirror","endpoint-agent","control-signal","siem-forward","nms-watch","cmc-forward"])
+ $(id).addEventListener("change",clearControl);
+$("fw-model").addEventListener("change",()=>{policy.firewall=get("fw-model");policy.active="observe";active();clearControl();});
+$("push").addEventListener("click",()=>{
+ policy.manager=get("fw-manager");policy.pending=get("ips-policy");
+ const r=controls.push(policy);if(r.ok){active();clearControl();}note(r.message);
+});
+$("rollback").addEventListener("click",()=>{policy.active="observe";active();clearControl();note("Rolled back to alert-only IPS.");});
+$("control-run").addEventListener("click",()=>{
+ const from=get("trace-from"),to=get("trace-to"),signal=get("control-signal");
+ Object.assign(policy,{manager:get("fw-manager"),pending:get("ips-policy"),ids:get("ids-mirror"),endpoint:get("endpoint-agent"),siem:$("siem-forward").checked,nms:$("nms-watch").checked,cmc:$("cmc-forward").checked});
+ const base=lab.check(config,from,to,get("trace-service"));
+ controlReport=controls.evaluate(base,policy,{track:lab.profile,from,to,signal,zone:lab.devices[from].net});
+ lastPath=base.path;draw();
+ const out=create("p","Control result: "+controlReport.decision+".");out.className="summary-line";
+ const list=create("ol");
+ for(const t of base.trace)list.append(create("li","Network-only trace: "+t));
+ for(const t of controlReport.events)list.append(create("li",t.source+" · "+t.decision+" · "+t.detail));
+ for(const t of controlReport.stages)list.append(create("li",t));
+ $("control-result").replaceChildren(out,list);$("control-export").disabled=false;
+});
+$("control-export").addEventListener("click",()=>{
+ if(controlReport)download({model:"ZeroGuard synthetic security control evidence v1",synthetic:true,topology:config,result:controlReport},"zeroguard-"+lab.profile+"-control-evidence.json");
 });
 render();
 })();

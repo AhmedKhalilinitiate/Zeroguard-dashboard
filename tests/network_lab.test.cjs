@@ -23,7 +23,7 @@ test("browser forms: connect, trace, fault recovery and report",()=>{
     url:"https://example.test/network-lab.html?track=it",runScripts:"outside-only"
   });
   const w=dom.window,d=w.document,$=id=>d.getElementById(id);
-  for(const name of ["network-lab-engine.js","network-lab.js"]) w.eval(fs.readFileSync(path.join(root,name),"utf8"));
+  for(const name of ["network-lab-engine.js","control-lab.js","network-lab.js"]) w.eval(fs.readFileSync(path.join(root,name),"utf8"));
   const submit=id=>$(id).dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
   $("port-a").value="fw.ot";$("port-b").value="ot.sfp1";submit("cable-form");assert.match($("notice").textContent,/Cable type/);
   $("medium").value="Fiber";submit("cable-form");assert.match($("cables").textContent,/Fiber/);
@@ -39,4 +39,40 @@ test("browser forms: connect, trace, fault recovery and report",()=>{
   w.HTMLAnchorElement.prototype.click=function(){assert.equal(this.download,"zeroguard-it-acceptance.json");};
   $("export").click();
   w.close();
+});
+
+test("device controls: visibility, inline enforcement, endpoint safety and management scope",()=>{
+  const ctl=require("../control-lab.js"),c=ctl.initial(),lab=model.build("ot");
+  const base=lab.check(lab.initial("reference"),"desk","jump","HTTPS");
+  const input={track:"ot",from:"desk",to:"jump",signal:"test",zone:"IT"};
+  c.ids="IT";c.cmc=true;
+  const monitor=ctl.evaluate(base,c,input);
+  assert.equal(monitor.decision,"delivered");
+  assert.ok(monitor.events.some(x=>x.source==="Passive IDS"));
+  assert.ok(monitor.stages.some(x=>x.includes("passive alert visible")));
+  c.firewall="fortinet";c.manager="cmc";c.pending="prevent";
+  assert.equal(ctl.push(c).ok,false);assert.equal(c.active,"observe");
+  c.manager="panorama";assert.equal(ctl.push(c).ok,false);
+  c.manager="fortimanager";assert.equal(ctl.push(c).ok,true);
+  assert.equal(ctl.evaluate(base,c,input).decision,"ips");
+  assert.equal(ctl.evaluate(base,c,{...input,signal:"normal"}).decision,"delivered");
+  c.active="observe";c.endpoint="contain";c.siem=false;
+  const ot=ctl.evaluate(base,c,input);assert.equal(ot.siemReceived,0);
+  assert.equal(ot.decision,"delivered");assert.ok(ot.events.some(e=>e.decision==="review"));
+  assert.equal(ctl.evaluate(base,c,{...input,track:"it"}).decision,"endpoint");
+  const blank=lab.check(lab.initial(),"desk","jump","HTTPS");
+  assert.equal(ctl.evaluate(blank,c,input).events.length,0);
+});
+test("browser controls show what was applied, stopped and rolled back",()=>{
+ const root=path.resolve(__dirname,".."),file=n=>fs.readFileSync(path.join(root,n),"utf8");
+ const dom=new JSDOM(file("network-lab.html"),{url:"https://example.test/network-lab.html?track=ot",runScripts:"outside-only"});
+ const w=dom.window,$=id=>w.document.getElementById(id);
+ for(const n of ["network-lab-engine.js","control-lab.js","network-lab.js"])w.eval(file(n));
+ $("reference").click();$("control-signal").value="test";$("ids-mirror").value="IT";
+ $("control-run").click();assert.match($("control-result").textContent,/Passive IDS/);
+ $("fw-model").value="paloalto";$("fw-model").dispatchEvent(new w.Event("change"));
+ $("fw-manager").value="panorama";$("ips-policy").value="prevent";$("push").click();$("control-run").click();
+ assert.match($("control-result").textContent,/Control result: ips/);
+ $("rollback").click();assert.equal($("control-export").disabled,true);$("control-run").click();
+ assert.match($("control-result").textContent,/Control result: delivered/);w.close();
 });
