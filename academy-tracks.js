@@ -13,7 +13,7 @@ const TRACKS=[
  {page:"ai-academy",label:"AI Defense Academy",lab:"ai",headline:"AI Cybersecurity & Defensive AI Academy",intro:"Defend model applications, agent tools and retrieval systems against instruction hijacking, data poisoning, sensitive-information exposure and unsupported security claims."}
 ];
 const phase=[
- ["1","Creator source audit","External video/site source-by-source verification, original titles, publish dates, lesson breakdown, safety review and reproduction permissions. Not completed without browsing and evidence."],
+ ["1","Creator source audit","Initial defensive source map reviewed against live creator pages. Third-party references link out; deeper playback and redistribution review are separate."],
  ["2","Original OT companion course","Create and validate original lessons/labs with safety-first operational decisions. Never represent unreviewed third-party teaching as sourced."],
  ["3","xIoT course and sandbox","Teach identity, broker topics, firmware, commissioning and building automation with fictional lab systems."],
  ["4","AI defensive course and sandbox","Teach AI trust boundaries, prompt injection, retrieval provenance, tool authorization and model supply-chain assurance."],
@@ -149,3 +149,4 @@ function init(){
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 window.ZeroGuardAcademyTracks={renderTracks:()=>TRACKS.forEach(renderTrack),getSources:()=>sources.map(x=>({...x}))};
 })();
+
