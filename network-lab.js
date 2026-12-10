@@ -1,18 +1,20 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const it=new URLSearchParams(location.search).get("track")==="it";
+const params=new URLSearchParams(location.search),it=params.get("track")==="it", architect=params.get("mode")==="architect";
 const lab=window.ZeroGuardNetworkLab.build(it?"it":"ot");
 $("verify").textContent="Run "+lab.acceptance(lab.initial()).length+" acceptance checks";
 $("coverage-link").href="standards-coverage.html?track="+lab.profile;
 $("profile-"+lab.profile).setAttribute("aria-current","page");
-$("studio-title").textContent=it?"IT Network Studio":"OT Network Studio";
+$("studio-title").textContent=(it?"IT ":"OT ")+(architect?"Architecture Builder":"Network Studio");
+if(architect)for(const t of ["ot","it"])$("profile-"+t).href="network-lab.html?track="+t+"&mode=architect";
 $("studio-intro").textContent=it?
  "Validate a fictional enterprise POC across user, DMZ and server zones. Prove approved proxy and log-collector paths work without opening a direct user-to-management path.":
  "Commission a fictional substation across IT, DMZ and control zones. Prove operator and historian traffic works without opening a direct IT-to-control path.";
 let config=lab.initial(),lastPath=[],report=null,controlReport=null;
 const controls=window.ZeroGuardControlLab,baseline=controls.initial();
 let policy={...baseline};
+const ops=window.ZeroGuardOperations;let maintenance=ops.initial(),placed=[];
 const create=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const label=id=>lab.devices[id].name;
 const portLabel=id=>label(lab.ports[id].device)+" / "+lab.ports[id].name;
@@ -34,8 +36,10 @@ const svg=(name,attrs,text)=>{
  if(text)n.textContent=text;
  return n;
 };
+function result(from,to,service){return ops.apply(lab.check(config,from,to,service),maintenance);}
 function draw(){
  const map=$("network-map"),ds=lab.devices;
+ map.setAttribute("viewBox", "0 0 1000 "+(placed.length? Math.max(450,411+Math.ceil(placed.length/4)*40):400));
  map.setAttribute("aria-label",Object.values(lab.zoneNames).join(", ")+" topology. Configured links are listed below.");
  map.replaceChildren();
  for(const [text,x] of [[lab.zoneNames.IT.toUpperCase()+" / DMZ ENDPOINTS",12],["ACCESS SWITCHES",255],["ZONE EDGE",445],[lab.zoneNames.OT.toUpperCase()+" NETWORK",665]])
@@ -46,9 +50,16 @@ function draw(){
    map.append(svg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:active?"#ffda88":"#64a8d1","stroke-width":active?6:3,"stroke-dasharray":l.media==="Fiber"?"8 6":"none"}));
  }
  for(const [id,d] of Object.entries(ds)){
-   map.append(svg("rect",{x:d.x-85,y:d.y-28,width:170,height:56,rx:9,fill:d.type==="firewall"?"#293733":"#1c3049",stroke:"#678bab"}));
+   map.append(svg("rect",{x:d.x-85,y:d.y-28,width:170,height:56,rx:9,fill:d.type==="firewall"?(maintenance.primary.available?"#293733":"#542e38"):"#1c3049",stroke:"#678bab"}));
    map.append(svg("text",{x:d.x,y:d.y-2,fill:"#f0f7ff","text-anchor":"middle","font-size":15},d.name));
-   map.append(svg("text",{x:d.x,y:d.y+16,fill:"#b6d1e7","text-anchor":"middle","font-size":12},hostIP[id]||d.type));
+   map.append(svg("text",{x:d.x,y:d.y+16,fill:"#b6d1e7","text-anchor":"middle","font-size":12},hostIP[id]||(id==="fw"?(maintenance.primary.available?"primary up":maintenance.peer.available?"peer forwarding":"gateway down"):d.type)));
+ }
+ for(const [i,r] of placed.entries()){
+   const x=10+(i%4)*248,y=382+Math.floor(i/4)*40;
+   map.append(svg("rect",{x,y,width:234,height:32,rx:5,fill:"#202e44",stroke:"#6489a3"}));
+   const short=(r.vendor||r.role).slice(0,25);
+   map.append(svg("path",{d:icons[r.key],transform:"translate("+(x+7)+","+(y+6)+") scale(.8)",fill:"none",stroke:"#a6deff","stroke-width":1.7}));
+   map.append(svg("text",{x:x+32,y:y+21,fill:"#e3f0ff","font-size":13},lab.zoneNames[r.zone]+" · "+short));
  }
 }
 function render(){
@@ -69,6 +80,7 @@ function render(){
  $("gateway").value=config.gateways[get("host")];
 }
 function changed(text){
+ maintenance.validated=false;
  const key="zg-lab-network-check-v1:"+lab.profile;
  try{localStorage.removeItem(key);}catch{/* optional local evidence */}
  lastPath=[];report=null;$("export").disabled=true;
@@ -85,11 +97,13 @@ put("trace-from",hosts);put("trace-to",hosts);$("trace-to").value="jump";
 put("trace-service",choices(lab.services));$("trace-service").value="HTTPS";
 $("plan").replaceChildren(...lab.cablePlan.map(([a,b])=>create("li",portLabel(a)+" ↔ "+portLabel(b)+" · "+lab.ports[a].media)));
 for(const preset of ["blank","reference","fault"])$(preset).addEventListener("click",()=>{
- config=lab.initial(preset);resetControls();
+ config=lab.initial(preset);resetControls();maintenance=ops.initial();placed=[];$("ops-approve").checked=false;renderOps();renderPlaced();
  $("challenge").textContent={blank:"Uncabled rack. Use the cabling and acceptance brief to commission it.",reference:"Working example. Trace a flow, then try removing a cable or changing a rule.",fault:it?"Fault challenge: the proxy is reachable, but application-to-collector HTTPS fails. Trace the path, including source routing.":"Fault challenge: IT can reach the jump host, but HMI-to-relay HTTPS fails. Use the trace to find the misconfiguration."}[preset];
  changed("Scenario loaded. Previous test results cleared.");
 });
 function submit(id,fn){$(id).addEventListener("submit",e=>{e.preventDefault();fn();});}
+$("coverage-framework").value=it?"csf":"otcc";
+submit("coverage-form",()=>{location.href="standards-coverage.html?track="+lab.profile+"&framework="+get("coverage-framework");});
 submit("cable-form",()=>{const err=lab.connect(config,get("port-a"),get("port-b"),get("medium"));if(err)note(err);else changed("Cable connected.");});
 $("vlan-port").addEventListener("change",()=>$("vlan").value=config.vlans[get("vlan-port")]);
 $("host").addEventListener("change",()=>$("gateway").value=config.gateways[get("host")]);
@@ -100,15 +114,16 @@ submit("rule-form",()=>{
  config.rules.push({from:get("rule-from"),to:get("rule-to"),service:get("rule-service"),action:get("rule-action")});changed("Firewall rule added.");
 });
 submit("trace-form",()=>{
- const r=lab.check(config,get("trace-from"),get("trace-to"),get("trace-service"));lastPath=r.path;draw();
+ const r=result(get("trace-from"),get("trace-to"),get("trace-service"));lastPath=r.path;draw();
  const h=create("p",r.reason==="delivered"?"Delivered":"Stopped: "+r.reason);h.className="summary-line "+(r.reason==="delivered"?"pass":"fail");
  const list=create("ol");list.append(...r.trace.map(t=>create("li",t)));
  if(r.path.length)list.append(create("li","Ports reached: "+r.path.map(portLabel).join(" → ")));
  $("trace").replaceChildren(h,list);
 });
 $("verify").addEventListener("click",()=>{
- report=lab.acceptance(config);
+ report=lab.acceptance(config).map(c=>{const r=result(c.from,c.to,c.service);return {...c,...r,pass:c.want===r.reason};});
  const passed=report.filter(x=>x.pass).length;
+ maintenance.validated=passed===report.length&&[maintenance.primary,maintenance.peer].every(n=>!n.present||(n.available&&n.phase==="idle"));renderOps();
  try{localStorage.setItem("zg-lab-network-check-v1:"+lab.profile,JSON.stringify({track:lab.profile,total:report.length,passed,at:new Date().toISOString()}));}catch{/* optional local evidence */}
  const h=create("p",passed+"/"+report.length+" acceptance checks passed.");h.className="summary-line "+(passed===report.length?"pass":"fail");
  const list=create("ol");
@@ -117,7 +132,7 @@ $("verify").addEventListener("click",()=>{
 });
 $("export").addEventListener("click",()=>{
  if(!report)return;
- download({model:"ZeroGuard Security Architecture Studio v1",track:lab.profile,synthetic:true,configuration:config,checks:report},"zeroguard-"+lab.profile+"-acceptance.json");
+ download({model:"ZeroGuard Security Architecture Studio v1",track:lab.profile,synthetic:true,configuration:config,placedRoles:placed,firewalls:{primary:maintenance.primary,peer:maintenance.peer},checks:report},"zeroguard-"+lab.profile+"-acceptance.json");
 });
 function download(data,filename){
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
@@ -147,7 +162,7 @@ $("rollback").addEventListener("click",()=>{policy.active="observe";active();cle
 $("control-run").addEventListener("click",()=>{
  const from=get("trace-from"),to=get("trace-to"),signal=get("control-signal");
  Object.assign(policy,{manager:get("fw-manager"),pending:get("ips-policy"),ids:get("ids-mirror"),endpoint:get("endpoint-agent"),siem:$("siem-forward").checked,nms:$("nms-watch").checked,cmc:$("cmc-forward").checked});
- const base=lab.check(config,from,to,get("trace-service"));
+ const base=result(from,to,get("trace-service"));
  controlReport=controls.evaluate(base,policy,{track:lab.profile,from,to,signal,zone:lab.devices[from].net});
  lastPath=base.path;draw();
  const out=create("p","Control result: "+controlReport.decision+".");out.className="summary-line";
@@ -160,5 +175,50 @@ $("control-run").addEventListener("click",()=>{
 $("control-export").addEventListener("click",()=>{
  if(controlReport)download({model:"ZeroGuard synthetic security control evidence v1",synthetic:true,topology:config,result:controlReport},"zeroguard-"+lab.profile+"-control-evidence.json");
 });
-render();
+const icons={
+ shield:"M12 2 21 6v6c0 5-4 8-9 10-5-2-9-5-9-10V6z",sensor:"M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zm10-2a2 2 0 1 0 .01 4.01",
+ inline:"M12 2v20M4 7h16M4 17h16",endpoint:"M3 5h18v12H3zM8 21h8m-4-4v4",
+ logs:"M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h6",monitor:"M3 4h18v15H3zm2 8h4l2-4 3 7 2-3h3",
+ manager:"M4 4h7v6H4zm10 10h7v6h-7zm0-10h6m-3 0v7h-13",
+ service:"M4 4h16v6H4zm0 10h16v6H4zm3-7h1m-1 10h1",access:"M5 10h14v11H5zm3 0V6a4 4 0 1 1 8 0v4",
+ identity:"M12 4a4 4 0 1 0 .01 8.01M4 21v-2c0-2 3-4 8-4s8 2 8 4v2",
+ backup:"M4 7c0-5 16-5 16 0v10c0 5-16 5-16 0zm0 0c0 5 16 5 16 0",safety:"M12 3 22 21H2zm0 6v5m0 3v1"
+};
+function icon(key){
+ const n=svg("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});
+ n.append(svg("path",{d:icons[key],fill:"none",stroke:"currentColor","stroke-width":1.7,"stroke-linejoin":"round"}));return n;
+}
+put("device-role",ops.catalog.map(([key,name])=>[key,name]));
+put("device-zone",Object.entries(lab.zoneNames));
+$("device-palette").replaceChildren(...ops.catalog.map(([key,name,examples])=>{
+ const card=create("article"),h=create("strong");h.append(icon(key),document.createTextNode(name));card.className="device-card";
+ card.append(h,create("p",examples),action("Select role",()=>{$("device-role").value=key;$("device-vendor").focus();}));return card;
+}));
+function renderPlaced(){
+ $("placed").replaceChildren(...placed.map((d,i)=>{const li=create("li");li.append(icon(d.key),document.createTextNode(d.role+" · "+(d.vendor||"Vendor neutral")+" · "+lab.zoneNames[d.zone]),action("Remove",()=>{placed.splice(i,1);renderPlaced();draw();}));return li;}));
+}
+submit("device-form",()=>{
+ if(placed.length>=24){note("The diagram accepts up to 24 device annotations.");return;}
+ const key=get("device-role"),role=ops.catalog.find(x=>x[0]===key)[1];
+ placed.push({key,role,vendor:get("device-vendor").trim(),zone:get("device-zone")});renderPlaced();draw();note("Role placed as a design annotation.");
+});
+put("ops-target",choices(ops.versions));$("ops-target").value=ops.versions[1];
+function renderOps(){
+ const view=key=>{const d=maintenance[key];return !d.present?key+": not commissioned":key+": "+d.version+" / "+(d.available?"online":"offline")+" / "+d.phase+(d.backup?" / snapshot "+d.backup:"");};
+ $("ops-state").textContent=[view("primary"),view("peer"),maintenance.validated?"Healthy acceptance suite recorded":"Pass healthy acceptance before the next firmware hop"].join(" · ");
+ const hops=ops.path(maintenance[get("ops-device")].version,get("ops-target"));
+ $("ops-path").textContent=hops.length?"Training upgrade path: "+hops.join(" → "):"No forward hops for the selected target.";
+ $("ops-log").replaceChildren(...maintenance.events.slice(-6).map(e=>create("li",e.device+" · "+e.action+" · "+e.outcome)));
+}
+for(const id of ["ops-device","ops-target"])$(id).addEventListener("change",renderOps);
+for(const [id,cmd] of Object.entries({"peer-add":"deploy","ops-down":"down","ops-up":"up","ops-backup":"backup","ops-install":"install","ops-health":"health","ops-fail":"fail","ops-rollback":"rollback"}))$(id).addEventListener("click",()=>{
+ maintenance.approved=$("ops-approve").checked;
+ const unit=cmd==="deploy"?"peer":get("ops-device"),before=JSON.stringify([maintenance.primary,maintenance.peer].map(({backup,...state})=>state));
+ const message=ops.update(maintenance,unit,cmd,get("ops-target"));
+ const after=JSON.stringify([maintenance.primary,maintenance.peer].map(({backup,...state})=>state));
+ if(before!==after)changed(message);else note(message);
+ renderOps();
+});
+$("ops-report").addEventListener("click",()=>download({model:"ZeroGuard fictional maintenance evidence",track:lab.profile,configuration:config,maintenance,checks:report},"zeroguard-"+lab.profile+"-maintenance.json"));
+render();renderOps();renderPlaced();
 })();

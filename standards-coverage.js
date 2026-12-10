@@ -34,7 +34,8 @@ function read(k){try{return JSON.parse(localStorage.getItem(k)||"null");}catch{r
 const state=read(persisted)||{custom:null,records:{}};
 let from=0;
 $("track").value=new URLSearchParams(location.search).get("track")==="it"?"it":"ot";
-let selected=$("track").value==="it"?"csf":"otcc";
+const requested=new URLSearchParams(location.search).get("framework");
+let selected=entries().some(e=>e.key===requested)?requested:$("track").value==="it"?"csf":"otcc";
 const note=text=>{$("notice").textContent=text;};
 function save(){try{localStorage.setItem(persisted,JSON.stringify(state));return true;}catch{note("Browser storage unavailable; export this review now to preserve it.");return false;}}
 function entries(){return [...root.ZeroGuardStandardsCatalog,...(state.custom?[state.custom]:[])];}

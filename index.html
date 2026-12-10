@@ -14,6 +14,7 @@
 <nav aria-label="Primary"><button class="nav active" data-view="overview">▦ &nbsp; Overview</button><button class="nav" data-view="assets">⬡ &nbsp; Asset exposure</button><button class="nav" data-view="vulnerabilities">▤ &nbsp; Vulnerabilities</button><button class="nav" data-view="exploited">◈ &nbsp; Known exploited</button><button class="nav" data-view="ot">⌁ &nbsp; OT / ICS</button><button class="nav" data-view="advisories">≋ &nbsp; News & advisories</button><button class="nav" data-view="emerging">◉ &nbsp; Emerging reports</button><button class="nav" data-view="iocs">◎ &nbsp; IOC intelligence</button><button class="nav" data-view="bookmarks">☆ &nbsp; Watchlist</button></nav>
 <div class="nav-label">LEARN & PRACTICE</div>
 <nav aria-label="Learning and labs"><button class="nav" data-view="academy">🎓 &nbsp; Cyber Academy</button><button class="nav" data-view="ot-academy">⚡ &nbsp; OT Security Academy</button><button class="nav" data-view="xiot-academy">◈ &nbsp; xIoT Academy</button><button class="nav" data-view="ai-academy">✧ &nbsp; AI Defense Academy</button><button class="nav" data-view="knowledge">▣ &nbsp; Defender Handbook</button><button class="nav" data-view="labs">⌘ &nbsp; IT & OT Labs</button><button class="nav" data-view="toolbox">⚙ &nbsp; Network Tools</button></nav>
+<div class="nav-label">DESIGN &amp; VERIFY</div><nav aria-label="Design"><button class="nav" data-view="architecture">⬡ &nbsp; Architecture Builder</button></nav>
 <div class="nav-label">PLATFORM</div><nav><button class="nav" data-view="health">◷ &nbsp; Source health</button><button class="nav" data-view="about">ⓘ &nbsp; How to use</button></nav>
 <div class="side-bottom"><div class="dotline"><span class="dot" id="status-dot"></span><span id="status-name">Checking source...</span></div><small id="last-updated">No dataset received</small><div class="byline">Created by Ahmed Khalil</div></div>
 </aside>
@@ -51,6 +52,7 @@
 <section id="academy" class="page">
  <div class="academy-header"><div><div class="eyebrow">ZEROGUARD LEARNING / OFFLINE FIRST</div><h2>Cybersecurity Academy</h2><p class="muted">Original guided lessons, knowledge checks and synthetic hands-on exercises. Networking, defensive security, authorized assessment and OT/ICS safety. No external training website required.</p></div><div class="actions"><button id="academy-export" class="button secondary">↓ Export progress</button><button id="academy-reset" class="button secondary">Reset learning progress</button></div></div>
  <div class="academy-safety"><strong>New: free role-based workbook.</strong> <a href="academy-pathways.html">Choose your learning path</a> and practice with fictional cases, worked guidance and primary-source references.</div>
+ <nav class="academy-tabs" aria-label="Academy tracks"><button class="academy-tab" data-go="ot-academy">OT</button><button class="academy-tab" data-go="xiot-academy">xIoT</button><button class="academy-tab" data-go="ai-academy">AI Defense</button><button class="academy-tab" data-go="labs">Interactive labs</button><a class="academy-tab" href="network-lab.html?track=it">IT network simulator</a></nav>
  <div class="stats" id="academy-summary"></div>
  <div id="academy-reader" class="panel academy-reader" aria-live="polite"></div>
  <div id="academy-root"></div>
@@ -128,6 +130,14 @@
  <div class="toolbar academy-searchbar"><input id="knowledge-query" type="search" placeholder="Search protocols, security, OT, incident response…" aria-label="Search embedded handbook"><select id="knowledge-category" aria-label="Filter handbook category"></select></div>
  <p id="knowledge-count" class="muted" aria-live="polite"></p>
  <div class="knowledge-layout"><div id="knowledge-results" class="knowledge-list" aria-label="Reference topics"></div><article id="knowledge-reader" class="panel knowledge-reader" aria-label="Selected knowledge article"></article></div>
+</section>
+<section id="architecture" class="page">
+ <div class="section-head"><div><h2>Architecture Builder</h2><p>Build a representative IT or OT design, place security device roles, test how traffic behaves, and export a standards evidence review. Device icons represent capabilities, not vendor software.</p></div></div>
+ <div class="learning-grid">
+ <article class="learning-card"><h3>OT commissioning workbench</h3><p>Build corporate, DMZ and control zones. Test operator and historian flows, gateway outages, and maintenance behavior.</p><p><a href="network-lab.html?track=ot&amp;mode=architect">Open OT architecture workbench →</a></p></article>
+ <article class="learning-card"><h3>Enterprise IT workbench</h3><p>Build user, DMZ and server zones. Validate proxy, application and collector flows and log handoff.</p><p><a href="network-lab.html?track=it&amp;mode=architect">Open IT architecture workbench →</a></p></article>
+ <article class="learning-card"><h3>Standards and acceptance evidence</h3><p>Select an official inventory or import an approved baseline. Review tested scope, mappings, exclusions and gaps.</p><p><a href="standards-coverage.html?track=ot">Open standards coverage →</a></p></article>
+ </div>
 </section>
 <section id="labs" class="page">
  <div class="academy-safety"><strong>Security Architecture Studio:</strong> <a href="network-lab.html?track=ot">OT commissioning</a> · <a href="network-lab.html?track=it">IT enterprise POC</a>. Connect devices, test traffic, and review <a href="standards-coverage.html">standards coverage</a>.</div>
