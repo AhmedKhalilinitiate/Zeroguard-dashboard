@@ -25,7 +25,14 @@ const fixture={
 (async()=>{
  const dom=new JSDOM(html,{url:"https://example.test/",runScripts:"outside-only",pretendToBeVisual:true});
  const {window:w}=dom;
- w.fetch=async()=>({ok:true,json:async()=>fixture});
+ const requests=[];
+ let poll;
+ let current=fixture;
+ w.setInterval=(fn)=>{poll=fn;return 1;};
+ w.fetch=async url=>{
+  requests.push(url);
+  return {ok:true,json:async()=>url==="data/status.json"?{generatedAt:current.generatedAt}:current};
+ };
  w.document.getElementById("detail").showModal=function(){this.open=true;};
  w.localStorage.clear();
  w.eval(fs.readFileSync('v10-core.js','utf8'));
@@ -39,7 +46,14 @@ const fixture={
  await new Promise(resolve=>setTimeout(resolve,100));
  assert.match(w.document.getElementById("v10-changes").textContent,/Baseline created/);
  assert.match(w.document.getElementById("v10-assurance").textContent,/Identity completeness not established/);
- assert.match(w.document.getElementById("stats").textContent,/2/,"Overview should load");
+ assert.match(w.document.getElementById("stats").textContent,/Tracked CVEs4/,"Overview should load");
+ assert.deepEqual(requests,["data/intelligence.json"]);
+ assert.equal(typeof poll,"function");
+ await poll();
+ assert.deepEqual(requests,["data/intelligence.json","data/status.json"],"No full refresh for unchanged status");
+ current={...fixture,generatedAt:new Date(Date.parse(fixture.generatedAt)+1000).toISOString()};
+ await poll();
+ assert.deepEqual(requests.slice(-2),["data/status.json","data/intelligence.json"],"Changed status must load new content");
  const expected={
   overview:"stats", assets:"asset-stats", vulnerabilities:"vulnerability-table",exploited:"exploited-table",
   ot:"ot-table",advisories:"article-list",emerging:"emerging-list",iocs:"ioc-list",
