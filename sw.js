@@ -1,15 +1,15 @@
 /* ZeroGuard Academy offline app shell. No threat-intel feeds or private inventory are cached. */
-const CACHE="zeroguard-academy-shell-v11";
+const CACHE="zeroguard-academy-shell-v12";
 const SHELL=[
  "./","./index.html","./styles.css","./academy.css",
- "./app.js","./academy-data.js","./lab-data.js","./lab-engine.js","./academy.js",
+ "./app.js","./academy-data.js","./lab-data.js","./advanced-curriculum.js","./lab-engine.js","./academy.js","./academy-tracks.js","./source-ledger.js",
  "./matcher.js","./v10-core.js","./v10-ui.js","./xlsx.js","./ot-risk.js","./assets.js"
 ];
 self.addEventListener("install",event=>{
  event.waitUntil(caches.open(CACHE).then(async cache=>{
   const results=await Promise.allSettled(SHELL.map(path=>cache.add(new Request(path,{cache:"reload"}))));
   // Learning files must be present before claiming offline availability. 
-  const critical=["./index.html","./academy-data.js","./lab-data.js","./lab-engine.js","./academy.js","./academy.css"];
+  const critical=["./index.html","./academy-data.js","./lab-data.js","./advanced-curriculum.js","./lab-engine.js","./academy.js","./academy-tracks.js","./source-ledger.js","./academy.css"];
   for(let i=0;i<SHELL.length;i++)if(critical.includes(SHELL[i])&&results[i].status!=="fulfilled")
    throw new Error("Offline academy resource could not be cached: "+SHELL[i]);
   return self.skipWaiting();
