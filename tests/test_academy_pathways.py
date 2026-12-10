@@ -33,7 +33,7 @@ class AcademyPathways(unittest.TestCase):
             elif urlsplit(href).netloc:
                 self.assertEqual(urlsplit(href).scheme, "https")
             else:
-                self.assertTrue((ROOT / href).is_file())
+                self.assertTrue((ROOT / urlsplit(href).path).is_file())
 
     def test_rubric_for_each_case(self):
         tags = Markup("academy-pathways.html").tags
