@@ -181,10 +181,12 @@ def nvd(records):
     start = end - timedelta(days=days)
     base = "https://services.nvd.nist.gov/rest/json/cves/2.0"
     cursor = {}
+    prior_completed = None
     try:
         snapshot = json.loads((DATA / "intelligence.json").read_text(encoding="utf-8"))
         previous_nvd = snapshot.get("sources", {}).get("nvd", {})
         cursor = previous_nvd.get("cursor") or {}
+        prior_completed = previous_nvd.get("completedThrough")
         if not cursor and previous_nvd.get("completedThrough"):
             start = datetime.fromisoformat(previous_nvd["completedThrough"]).replace(tzinfo=timezone.utc) - timedelta(seconds=1)
             end = min(NOW, start + timedelta(days=days))
@@ -197,9 +199,12 @@ def nvd(records):
         params.update(lastModStartDate=cursor["start"], lastModEndDate=cursor["end"])
         offset = int(cursor["offset"])
         params["resultsPerPage"] = max(1, min(250, int(cursor.get("pageSize", 250))))
+    target_end = cursor.get("catchUpThrough") or params["lastModEndDate"]
+    observed_start, observed_end = params["lastModStartDate"], params["lastModEndDate"]
     visited = 0
     total = None
     error = ""
+    changed_window = False
     # Track every identity in this verification window, including rejected records.
     # Legacy offsets have no identity ledger: replay the window instead of certifying it.
     seen = set(cursor.get("seenIds", []))
@@ -224,13 +229,14 @@ def nvd(records):
             total = data["totalResults"]
             if not isinstance(batch, list) or type(total) is not int or total < 0 or data.get("startIndex", offset) != offset:
                 raise ValueError("Invalid NVD page")
-            if not batch and offset < total:
+            if not batch and offset < total and (expected_total is None or total == expected_total):
                 raise ValueError("Unexpected empty NVD page")
             ids = [(item.get("cve") or {}).get("id", "") for item in batch]
             if (expected_total is not None and total != expected_total) or len(set(ids)) != len(ids) or seen.intersection(ids):
                 # Upstream mutation invalidates offset-based completeness; restart next run.
                 offset, seen, expected_total = 0, set(), None
-                raise ValueError("NVD window changed; restart required")
+                changed_window = True
+                raise ValueError("NVD window changed; verification must restart")
             if any(not CVE.fullmatch(cid) for cid in ids) or offset + len(ids) > total:
                 raise ValueError("Invalid NVD page identities or count")
             expected_total = total
@@ -274,17 +280,36 @@ def nvd(records):
             break
         if page < max_pages - 1:
             time.sleep(6)
-    complete = total is not None and offset == total == len(seen) and not error
-    STATS["nvd"] = {"ok": complete, "partial": not complete, "count": visited,
-                    "totalResults": total, "processed": offset, "error": error,
+    window_complete = total is not None and offset == total == len(seen) and not error
+    completed_through = observed_end if window_complete else prior_completed
+    catch_up_complete = window_complete and observed_end >= target_end
+    next_cursor = None
+    if not catch_up_complete:
+        next_start, next_end = observed_start, observed_end
+        if window_complete:
+            # Modified-date boundaries are inclusive. Retain the common instant so
+            # fractional timestamps are not lost; records are upserted by CVE ID.
+            next_start, next_end = observed_end, target_end
+            offset_next, seen_next, expected_next = 0, [], None
+        else:
+            offset_next, seen_next, expected_next = offset, sorted(seen), expected_total
+            if changed_window:
+                lo = datetime.fromisoformat(observed_start)
+                hi = datetime.fromisoformat(observed_end)
+                seconds = int((hi-lo).total_seconds())
+                if seconds >= 2:
+                    next_end = fmt(lo + timedelta(seconds=seconds//2))
+                    error = "NVD window changed; restart in a smaller date range"
+        next_cursor = {"start":next_start, "end":next_end, "offset":offset_next,
+                       "pageSize":params["resultsPerPage"], "seenIds":seen_next,
+                       "expectedTotal":expected_next, "catchUpThrough":target_end}
+    STATS["nvd"] = {"ok": catch_up_complete, "partial": not catch_up_complete, "count": visited,
+                    "totalResults": None if changed_window else total, "processed": offset, "error": error,
                     "pageSize": params["resultsPerPage"],
-                    "uniqueProcessed": len(seen), "identityLedgerVerified": complete,
-                    "scope": "Fixed NVD modified window; not historical coverage", "url": base,
-                    "completedThrough": params["lastModEndDate"] if complete else None,
-                    "cursor": None if complete else {"start": params["lastModStartDate"],
-                        "end": params["lastModEndDate"], "offset": offset,
-                        "pageSize": params["resultsPerPage"], "seenIds": sorted(seen),
-                        "expectedTotal": expected_total}}
+                    "uniqueProcessed": len(seen), "identityLedgerVerified": window_complete,
+                    "scope": "Fixed NVD modified window; not historical or atomic source coverage", "url": base,
+                    "windowStart": observed_start, "windowEnd": observed_end,
+                    "completedThrough": completed_through, "cursor": next_cursor}
     return visited
 
 def backfill_identity(records):

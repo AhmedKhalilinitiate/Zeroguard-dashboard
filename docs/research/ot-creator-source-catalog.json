@@ -1,8 +1,152 @@
 {
   "schema": 1,
-  "status": "Pending external source and rights verification",
-  "creatorResearchTarget": "Mike Holcomb — OT/ICS educational materials",
-  "sources": [],
-  "licensePolicy": "No unverified or unauthorized third-party media is bundled",
-  "notes": "Intentionally empty because live browsing and original-source inspection were unavailable."
+  "reviewedOn": "2026-12-10",
+  "status": "Curated defensive reference set published; media playback/embedding rights not certified",
+  "creatorResearchTarget": "Mike Holcomb, OT/ICS educational materials",
+  "licensePolicy": "Attributed links only. No third-party media copied.",
+  "sources": [
+    {
+      "id": "ot-safety",
+      "topic": "Safety, roles and IT/OT collaboration",
+      "source": "2026 Part 1",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=HYb9Vjkw1vk&t=1290s",
+      "scope": "21:30: IT/OT collaboration; 22:33: fictional plant risk discussion.",
+      "lesson": "ot-safety-cases",
+      "practice": "Write a risk brief for a fictional plant: consequence, owner and approval required.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-zones",
+      "topic": "DMZ design and control boundaries",
+      "source": "2026 Module 2",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=sjX2m-sz7yI&t=1113s",
+      "scope": "18:33: IT/OT DMZ and why separation matters.",
+      "lesson": "ot-foundations",
+      "practice": "Review a fictional zone diagram and approve only documented cross-zone flows.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-fat-sat",
+      "topic": "Commissioning and acceptance",
+      "source": "2026 Module 3",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=UJntDz98u3w&t=1408s",
+      "scope": "23:28: FAT and SAT concepts.",
+      "lesson": "ot-source-review",
+      "practice": "Compare synthetic FAT and SAT records. Mark which acceptance evidence is missing.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-protocol-controls",
+      "topic": "OPC UA trust",
+      "source": "2026 Module 4",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=2liBXlly89M&t=8310s",
+      "scope": "2:18:30: OPC UA certificates and encryption.",
+      "lesson": "ot-protocols",
+      "practice": "Review mock certificate records and flag trust or expiry problems without touching a live service.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-asset-evidence",
+      "topic": "Asset registers and evidence",
+      "source": "2026 Module 5",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=FT8oxjw8YmE&t=88s",
+      "scope": "1:28: asset register fields; 1:37:48: passive evidence.",
+      "lesson": "ot-source-review",
+      "practice": "Reconcile a fictional register against drawings and recorded observations. Keep unverified firmware blank.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-vendor-access",
+      "topic": "Zones, conduits and vendor access",
+      "source": "2026 Part 6",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=k2ttsVzC7pA&t=3808s",
+      "scope": "1:03:28: zones/conduits; 1:28:33: third-party access. Chapter metadata, not playback-tested.",
+      "lesson": "ot-resilience",
+      "practice": "Review a synthetic access request for owner approval, scope and expiration.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-vuln-decisions",
+      "topic": "Vulnerability and change decisions",
+      "source": "2026 Module 7",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=EViCMgIb-7M&t=1125s",
+      "scope": "18:45: OT coordination and change decisions.",
+      "lesson": "ot-source-review",
+      "practice": "Use a fictional advisory and inventory to separate likely applicability from confirmed impact.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-tabletop",
+      "topic": "Incident response tabletop",
+      "source": "2026 Part 9A",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=27eseytFf5c&t=3780s",
+      "scope": "1:03:00: tabletop concepts.",
+      "lesson": "ot-safety-cases",
+      "practice": "Record escalation, evidence and safe recovery authority for a fictional event.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-governance",
+      "topic": "Governance and evidence",
+      "source": "2026 Module 10",
+      "creator": "Mike Holcomb",
+      "url": "https://www.youtube.com/watch?v=egcBnIWznEY&t=3730s",
+      "scope": "1:02:10: standards versus regulation. Apply local requirements separately.",
+      "lesson": "ot-foundations",
+      "practice": "Map one approved requirement to evidence, a responsible owner and a review date.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-books",
+      "topic": "Introductory reading",
+      "source": "Author e-books",
+      "creator": "Mike Holcomb",
+      "url": "https://www.mikeholcomb.com/e-books",
+      "scope": "Two audience paths: IT security practitioners and industrial operators/engineers. Link only.",
+      "lesson": "ot-foundations",
+      "practice": "Have learners compare their starting knowledge and choose one gap to work on.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-visuals",
+      "topic": "Visual reference",
+      "source": "Author infographic gallery",
+      "creator": "Mike Holcomb",
+      "url": "https://www.mikeholcomb.com/infographics",
+      "scope": "Gallery explicitly permits sharing with credit. This release links only.",
+      "lesson": "ot-foundations",
+      "practice": "Choose a defensive control and explain what record would show it is operating.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-hmi",
+      "topic": "Operator perspective",
+      "source": "TryHackMe: Introduction to the World of OT/ICS",
+      "creator": "Mike Holcomb",
+      "url": "https://tryhackme.com/room/introductiontotheworldofotics",
+      "scope": "Public task descriptions reviewed. External platform may require sign-in. No content copied.",
+      "lesson": "ot-protocols",
+      "practice": "Use the existing ZeroGuard synthetic scenario to identify local control versus operator visibility.",
+      "rights": "reference-only"
+    },
+    {
+      "id": "ot-plc-monitoring",
+      "topic": "PLC mode monitoring",
+      "source": "SANS Technology Institute thesis",
+      "creator": "Mike Holcomb",
+      "url": "https://www.sans.edu/cyber-research/mode-matters-monitoring-plcs-for-detecting-potential-ics-ot-incidents",
+      "scope": "Defensive reading on PLC-mode monitoring; no methods or tools imported.",
+      "lesson": "ot-safety-cases",
+      "practice": "Classify a fictional mode-change alert and identify the approval record needed to verify it.",
+      "rights": "reference-only"
+    }
+  ]
 }

@@ -110,16 +110,20 @@ ZeroGuard now provides dedicated **OT Security**, **xIoT & Connected Systems** a
 - **AI security:** original courses and lab simulations for model/tool trust boundaries, indirect prompt injection, retrieval poisoning, agent permission control, model provenance, evaluation and SOC evidence verification.
 - **OT:** additional document-first asset investigation and cyber-physical safety escalation lessons and labs.
 - **Defense-first safety model:** every learning simulation uses an internal allowlist of commands and fictional nodes. It performs no shell execution, network traffic, PLC writes, wireless probing or automated actions against real equipment.
-- **Source provenance:** the OT Academy includes a local-only creator-source review ledger, topic taxonomy, curator verification status, and rights evidence gate. The source catalog is **empty by design** until first-hand review.
+- **Source provenance:** the OT Academy includes a local-only creator-source review ledger, topic taxonomy, curator verification status, and rights evidence gate. The built-in source map is distinct from local curator notes.
 
 ### Mike Holcomb content — Phase 1 status
 
-**Not researched or embedded from his live sources yet.** Live web access was disabled during this implementation; no video/channel/site catalog or redistribution rights were verified. Consequently the repository contains **no claim** to reproduce, summarize, license, or redistribute any specific Holcomb website/video material. Noncommercial use does not automatically authorize copying it. The Phase 1 audit protocol and empty catalog are in:
+**Initial defensive curriculum map completed using live public research on 2026-12-10.** The OT Academy lists 13 attributed references with companion exercises. No third-party videos, transcripts or lab files are bundled or embedded.
 
-- `docs/research/ot-creator-phase1.md`
-- `docs/research/ot-creator-source-catalog.json`
+- [Phase 1 review and teaching paths](docs/research/ot-creator-phase1.md)
+- [Source catalog](docs/research/ot-creator-source-catalog.json)
 
-The OT Academy's source reviewer can enter accurate source URLs, firsthand topic notes, review evidence, publication metadata and rights status, then export/import a JSON review ledger. This **does not fetch third-party content**, and its reviewer-entered statuses must not be mistaken for platform verification. Only appropriately reviewed and licensed media should be considered for later offline bundling. Original ZeroGuard training works independently of external training links.
+The local review form remains available for new source candidates. It does not fetch material or verify rights by itself.
+
+### Production and traffic readiness
+
+See [measured snapshot size, performance decisions, and release gates](docs/production-scale.md).
 
 ### Educator pathways
 
