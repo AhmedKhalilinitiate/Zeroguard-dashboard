@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import affected
+import csaf
 class AffectedTests(unittest.TestCase):
  def test_nvd_ranges(self):
   configs=[{"nodes":[{"cpeMatch":[{"vulnerable":True,"criteria":"cpe:2.3:a:acme:product:*:*:*:*:*:*:*:*","versionStartIncluding":"1.2","versionEndExcluding":"2.0"},{"vulnerable":False,"criteria":"cpe:2.3:a:other:fixed:1:*:*:*:*:*:*:*"}]}]}]
@@ -14,6 +15,30 @@ class AffectedTests(unittest.TestCase):
   v={"product_status":{"known_affected":["a"],"fixed":["b"],"known_not_affected":["c"]}}
   rows=affected.csaf_affected(v,{"a":"Controller 2.0","b":"Controller 3.0","c":"Controller 4.0"},"CISA CSAF OT","https://example.org/a")
   self.assertEqual([x["name"] for x in rows],["Controller 2.0"])
+ def test_preserves_explicit_vendor_for_affected_id_only(self):
+  def product(pid, name):
+   return {"category":"product_version","name":name,"product":{"product_id":pid,"name":name}}
+  def vendor(name, *branches):
+   return {"category":"vendor","name":name,"branches":list(branches)}
+  doc={"document":{"csaf_version":"2.0","tracking":{"id":"TEST-01"},"publisher":{"name":"Not The Manufacturer"}},
+       "product_tree":{"branches":[vendor("Alpha",product("a","Controller"),product("x","Ambiguous")),
+                    vendor("Beta",product("b","Switch"),product("x","Ambiguous"),product("fixed","Patched")),
+                    product("orphan","Orphan")]},
+       "vulnerabilities":[{"cve":"CVE-2026-12345","product_status":{
+         "known_affected":["a","x","orphan"],"first_affected":["b"],"fixed":["fixed"]}}]}
+  url=csaf.BASE+"OT/white/test-01.json"
+  _, changes=csaf.parse_advisory(doc,url,"OT")
+  rows=changes[0]["affectedSystems"]
+  self.assertEqual({x["name"]:x.get("vendor") for x in rows},
+                   {"Controller":"Alpha","Ambiguous":None,"Orphan":None,"Switch":"Beta"})
+  self.assertTrue(all(x["url"]==url for x in rows))
+  self.assertEqual(affected.finalize({"affectedSystems":rows})["identityEvidence"]["vendors"],["Alpha","Beta"])
+ def test_vendor_less_duplicate_cannot_hide_new_source_evidence(self):
+  row={"name":"Controller","source":"CISA CSAF OT","url":"https://example.org/a"}
+  duplicate={**row,"vendor":"Alpha"}
+  conflicting={**row,"vendor":"Beta"}
+  result=affected.combine([row],[duplicate,conflicting])
+  self.assertEqual([x["vendor"] for x in result],["Alpha","Beta"])
  def test_ghsa_package(self):
   row={"vulnerabilities":[{"package":{"ecosystem":"npm","name":"node-lib"},"vulnerable_version_range":"<2.3.4","first_patched_version":{"identifier":"2.3.4"}}]}
   result=affected.ghsa_versions(row)
