@@ -60,6 +60,47 @@ The **OT investigation and evidence register** provides missing asset-evidence c
 
 Supporting guidance: NIST SP 800-82 Rev.3 and CISA's OT asset inventory/foundations guidance emphasize safety, passive data sources, operational constraints and cautious change control. Sources and applicability must still be confirmed by an authorized OT engineer.
 
+## Cybersecurity Academy, Defender Handbook and Labs (v11)
+
+ZeroGuard now contains a **self-hosted, original training environment** with no external learning platform required. It is separate from the live intelligence collector: the Academy, glossary, quiz engine and lab simulator ship as static JavaScript and CSS files in this repository.
+
+**Cyber Academy** contains 12 guided modules with lessons and multiple-choice knowledge checks across networking, defensive operations, ethical testing, and OT/ICS security. A score of 70% or higher completes each knowledge check. The content is original; Network+/Security+-style describes foundational topics only. ZeroGuard is not endorsed by CompTIA or an accredited certification provider.
+
+**Defender Handbook** contains 37 searchable entries about IP networking, subnets, routes, TLS, identity, vulnerabilities, SIEM, threat evidence, engineering practices, OT protocols, zones, substation protection environments, incident response, cloud and ethical assessment. All explanations and key points are embedded in `academy-data.js` and can be used without external reference sites.
+
+**IT and OT Labs** contain 13 standalone, resettable fictional scenarios with synthetic hosts, network diagrams, logs, objectives, scored command transcripts and hints. Tracks include Network+ concepts, Security+ concepts, ethical IT testing and OT/ICS defense. For example:
+- Network: routing and return paths, ACL review, DNS, DHCP.
+- Security operations: administrative identity hardening, authentication incident triage, TLS review.
+- Ethical IT testing: **mock** web query boundary assessment and scoped synthetic service enumeration.
+- OT/ICS: zone-conduit controls, passive Modbus write investigation, vendor remote-access session review and station recovery readiness.
+
+**Important safety boundary:** every terminal command is matched against the scenario's internal allowlist. The simulator executes **no operating-system commands, socket operations, live scans, exploits, PLC writes, real firewall changes or remote connections**. All IP addresses, roles, logs and outcomes inside labs are fictional. Do not assume simulated findings correspond to a real site.
+
+**Network Toolbox** provides an offline IPv4 CIDR calculator and a filterable port/protocol reference. It never probes any address.
+
+### Educator usage
+
+1. Go to **Cyber Academy**, choose a topic, read related reference entries and complete its knowledge check.
+2. Launch the linked lab or open **IT & OT Labs** directly. Choose a track, read the scenario, type `help` for allowed commands and `status` for mission objectives.
+3. Perform the safe simulated investigation. Use `hint` when needed, or **Reset** to replay the exercise. Export the text transcript for a classroom review.
+4. Use **Export progress** to keep a local copy of completed lessons/labs. Progress is stored in this browser's local storage; it is not uploaded to GitHub or a server. Clearing browser data removes local progress.
+5. An optional same-origin service worker pre-caches the application shell for study after an initial successful online visit. **Live CVE/IOC intelligence is deliberately not cached by the service worker** and may be unavailable offline.
+
+### Regression testing
+
+```bash
+node tests/academy.test.cjs
+# After installing jsdom@26 in a test environment:
+node tests/academy.browser.test.cjs
+```
+
+The tests verify the existence and internal consistency of all lessons and handbook entries, that every lab can be completed, no arbitrary shell/network commands are accepted, and that handbook search, quizzes, lab reset/completion, subnet calculation and port lookup work in a browser DOM harness.
+
+### Current learning-platform limitations
+
+The exercises are **synthetic learning simulations**, not functional packet forwarding, real virtual machines, containers or internet-connected targets. They teach safe reasoning, evidence interpretation, defensive workflows and controlled remediation. They should not be represented as a full real-network emulator or a substitute for vendor-specific OT training. The offline shell requires an initial online load and supported browser service workers.
+
+
 ## Deployment
 
 1. In GitHub **Settings → Pages**, select **GitHub Actions** as the build/deployment source.
