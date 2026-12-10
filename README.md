@@ -193,3 +193,7 @@ GitHub Actions (every 6h)
 - **Stale snapshot:** check the update workflow, repository write permissions and KEV endpoint access.
 - **EPSS/NVD not available:** inspect source errors in the Source health page; the app keeps missing fields explicitly unknown.
 - **Local testing:** serve via HTTP, not `file://`, because the browser must fetch `data/intelligence.json`.
+
+### Free learning paths
+
+The [role-based practice workbook](academy-pathways.html) works without JavaScript, a login, or a threat-intelligence download. It offers seven defensive learning paths, a cross-role tabletop and a reusable evidence worksheet. Each case pairs a learner deliverable with a self-scoring rubric and relevant primary sources. The mock records are fictional. External training may have separate eligibility or registration.

@@ -1,0 +1,24 @@
+:root{color-scheme:dark;background:#0d1727;color:#ecf4ff;font:100%/1.65 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(1rem, 4vw, 3rem);max-width:74rem}
+header{max-width:54rem;padding-block:1rem}
+h1,h2,h3{line-height:1.2}
+h1{font-size:clamp(2rem,5vw,3.5rem);margin:.5rem 0}
+h2{font-size:clamp(1.5rem,3vw,2rem)}
+p,ol,ul{max-width:72ch}
+a{color:#a6deff;text-underline-offset:.2em}
+a:hover{color:#fff}
+:focus-visible{outline:3px solid #ffd889;outline-offset:4px}
+.skip:not(:focus){position:absolute;left:-10000px}
+.kicker,.paths span{font-size:.9rem;color:#b3cee7;font-weight:650}
+.paths{list-style:none;padding:0;max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.8rem}
+.paths li,.lesson,.notice{background:#15253a;border:1px solid #3d5874;border-radius:.75rem;padding:1rem}
+.paths a{font-weight:700}
+.paths span{display:block;margin-block:.3rem}
+.paths p{margin:0}
+.lesson{padding:clamp(1rem, 3vw, 2rem);margin-block:1.4rem;scroll-margin-top:1rem}
+li+li{margin-top:.35rem}.paths li+li{margin-top:0}
+summary{font-weight:700;cursor:pointer;padding:.6rem 0}
+details{border-block:1px solid #3d5874}
+footer{border-top:1px solid #3d5874;margin-top:2rem}
+@media print{:root{color-scheme:light;background:white;color:black} body{padding:0} a,.kicker,.paths span{color:black}.lesson,.paths li,.notice{background:white;border:1px solid #999}.lesson{break-before:page}.skip{display:none}}
