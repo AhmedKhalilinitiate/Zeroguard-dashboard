@@ -13,7 +13,7 @@ def short(value, max_length=200):
     return str(value or "").strip()[:max_length]
 
 def clean_entries(entries, limit=24):
-    output, seen = [], set()
+    output, seen = [], {}
     for entry in entries or []:
         if not isinstance(entry, dict): continue
         name = short(entry.get("name"))
@@ -22,8 +22,6 @@ def clean_entries(entries, limit=24):
         if src not in VALID_SOURCES: continue
         version = short(entry.get("version"), 170)
         key=(name.lower(),version.lower(),src,short(entry.get("cpe"),1000),short(entry.get("url"),500))
-        if key in seen:continue
-        seen.add(key)
         url = short(entry.get("url"), 500)
         if url and not url.startswith("https://"):url=""
         row={"name":name,"version":version or "Version not specified","source":src,"url":url,"status":"affected"}
@@ -31,8 +29,22 @@ def clean_entries(entries, limit=24):
             value=short(entry.get(field),1000 if field=="cpe" else 200)
             if value:row[field]=value
         if src=="NVD CPE":row["applicability"]="configuration review required"
+        previous = seen.get(key)
+        if previous is not None:
+            first = output[previous]
+            if row.get("vendor") and not first.get("vendor"):
+                first["vendor"] = row["vendor"]
+            elif row.get("vendor") and first["vendor"].casefold() != row["vendor"].casefold():
+                variant = (*key, row["vendor"].casefold())
+                if variant not in seen and len(output) < limit:
+                    seen[variant] = len(output)
+                    output.append(row)
+            if row.get("product") and not first.get("product"):
+                first["product"] = row["product"]
+            continue
+        if len(output) >= limit: continue
+        seen[key] = len(output)
         output.append(row)
-        if len(output)>=limit:break
     return output
 
 def combine(existing, incoming):
@@ -82,7 +94,7 @@ def ghsa_versions(advisory, url=None):
                     "url":url or advisory.get("html_url") or ""})
     return clean_entries(out)
 
-def csaf_affected(vulnerability, product_names, source, url):
+def csaf_affected(vulnerability, product_names, source, url, product_vendors=None):
     """Only affected or first/last affected statuses. Fixed/non-affected != vulnerable."""
     status=vulnerability.get("product_status") or {}
     ids=[]
@@ -93,7 +105,7 @@ def csaf_affected(vulnerability, product_names, source, url):
         name=product_names.get(pid)
         if name:
             results.append({"name":name,"version":"See advisory for version applicability",
-                            "source":source,"url":url})
+                            "source":source,"url":url,"vendor":(product_vendors or {}).get(pid, "")})
     return clean_entries(results)
 
 def finalize(record):
