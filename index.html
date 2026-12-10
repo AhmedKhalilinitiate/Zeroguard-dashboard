@@ -4,14 +4,16 @@
 <meta name="theme-color" content="#0a1020">
 <meta name="description" content="ZeroGuard threat intelligence dashboard with verified KEV, CVSS, EPSS and operational technology advisories.">
 <title>ZeroGuard V10 | OT Cyber Intelligence & Assurance</title>
-<link rel="icon" href="logo.png"><link rel="stylesheet" href="styles.css">
-<script src="v10-core.js" defer></script><script src="v10-ui.js" defer></script><script src="matcher.js" defer></script><script src="app.js" defer></script><script src="xlsx.js" defer></script><script src="ot-risk.js" defer></script><script src="assets.js" defer></script>
+<link rel="icon" href="logo.png"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="academy.css">
+<script src="academy-data.js" defer></script><script src="lab-data.js" defer></script><script src="lab-engine.js" defer></script><script src="v10-core.js" defer></script><script src="v10-ui.js" defer></script><script src="matcher.js" defer></script><script src="app.js" defer></script><script src="xlsx.js" defer></script><script src="ot-risk.js" defer></script><script src="assets.js" defer></script><script src="academy.js" defer></script>
 </head><body>
 <div class="shell">
 <aside class="sidebar" id="sidebar">
 <div class="brand"><div class="shield">◈</div><div><strong>ZeroGuard <span>V10</span></strong><small>THREAT INTELLIGENCE</small></div></div>
 <div class="nav-label">WORKSPACE</div>
 <nav aria-label="Primary"><button class="nav active" data-view="overview">▦ &nbsp; Overview</button><button class="nav" data-view="assets">⬡ &nbsp; Asset exposure</button><button class="nav" data-view="vulnerabilities">▤ &nbsp; Vulnerabilities</button><button class="nav" data-view="exploited">◈ &nbsp; Known exploited</button><button class="nav" data-view="ot">⌁ &nbsp; OT / ICS</button><button class="nav" data-view="advisories">≋ &nbsp; News & advisories</button><button class="nav" data-view="emerging">◉ &nbsp; Emerging reports</button><button class="nav" data-view="iocs">◎ &nbsp; IOC intelligence</button><button class="nav" data-view="bookmarks">☆ &nbsp; Watchlist</button></nav>
+<div class="nav-label">LEARN & PRACTICE</div>
+<nav aria-label="Learning and labs"><button class="nav" data-view="academy">🎓 &nbsp; Cyber Academy</button><button class="nav" data-view="knowledge">▣ &nbsp; Defender Handbook</button><button class="nav" data-view="labs">⌘ &nbsp; IT & OT Labs</button><button class="nav" data-view="toolbox">⚙ &nbsp; Network Tools</button></nav>
 <div class="nav-label">PLATFORM</div><nav><button class="nav" data-view="health">◷ &nbsp; Source health</button><button class="nav" data-view="about">ⓘ &nbsp; How to use</button></nav>
 <div class="side-bottom"><div class="dotline"><span class="dot" id="status-dot"></span><span id="status-name">Checking source...</span></div><small id="last-updated">No dataset received</small><div class="byline">Created by Ahmed Khalil</div></div>
 </aside>
@@ -45,6 +47,43 @@
 <section id="iocs" class="page"><div class="section-head"><div><h2>Indicators of compromise</h2><p>IPsum aggregated IP reputation signals. Not independently confirmed indicators of compromise; verify before blocking.</p></div></div><div id="ioc-list"></div></section>
 <section id="bookmarks" class="page"><div class="section-head"><div><h2>Personal watchlist</h2><p>Your bookmarked CVEs are stored in this browser only.</p></div></div><div id="watchlist-table"></div></section>
 <section id="health" class="page"><div class="section-head"><div><h2>Source health & provenance</h2><p>Inspect the last ingestion time and individual source outcomes. Failed feeds remain visible and are not claimed to be current.</p></div></div><div id="v10-assurance" class="panel spaced"></div><div id="health-list"></div></section>
+
+<section id="academy" class="page">
+ <div class="academy-header"><div><div class="eyebrow">ZEROGUARD LEARNING / OFFLINE FIRST</div><h2>Cybersecurity Academy</h2><p class="muted">Original guided lessons, knowledge checks and synthetic hands-on exercises. Networking, defensive security, authorized assessment and OT/ICS safety. No external training website required.</p></div><div class="actions"><button id="academy-export" class="button secondary">↓ Export progress</button><button id="academy-reset" class="button secondary">Reset learning progress</button></div></div>
+ <div class="stats" id="academy-summary"></div>
+ <div id="academy-reader" class="panel academy-reader" aria-live="polite"></div>
+ <div id="academy-root"></div>
+ <p class="academy-footnote">ZeroGuard Academy is independent original training material, not a credential, certification or endorsement by CompTIA or other exam owners. Progress is stored locally in this browser. Export to preserve a copy.</p>
+</section>
+<section id="knowledge" class="page">
+ <div class="academy-header"><div><div class="eyebrow">LOCAL REFERENCE ENCYCLOPEDIA</div><h2>Defender Handbook</h2><p class="muted">Practical, searchable explanations for engineers, researchers and educators. Every entry is bundled with the dashboard; no third-party document is needed to learn these concepts.</p></div></div>
+ <div class="toolbar academy-searchbar"><input id="knowledge-query" type="search" placeholder="Search protocols, security, OT, incident response…" aria-label="Search embedded handbook"><select id="knowledge-category" aria-label="Filter handbook category"></select></div>
+ <p id="knowledge-count" class="muted" aria-live="polite"></p>
+ <div class="knowledge-layout"><div id="knowledge-results" class="knowledge-list" aria-label="Reference topics"></div><article id="knowledge-reader" class="panel knowledge-reader" aria-label="Selected knowledge article"></article></div>
+</section>
+<section id="labs" class="page">
+ <div class="academy-header"><div><div class="eyebrow">VIRTUAL LAB / SIMULATION ONLY</div><h2>IT & OT Cybersecurity Labs</h2><p class="muted">Practice ethical assessment, protocol reasoning, SOC investigations and OT defense using fictional hosts and deterministic evidence. The terminal has no shell or network access.</p></div></div>
+ <div class="academy-safety"><strong>Isolated training environment.</strong> Every target, command, alert and network result is synthetic. No packet capture, vulnerability scan, exploit, write operation or firewall change reaches a real device. Production OT work requires authorization and safety review.</div>
+ <div class="lab-layout">
+  <aside class="panel lab-sidebar"><div class="panel-head"><h3>Choose a mission</h3></div><select id="lab-track" aria-label="Filter training labs"></select><div id="lab-library"></div></aside>
+  <div class="panel lab-main">
+   <div id="lab-welcome" class="lab-placeholder"><h3>Practice in a safe virtual environment</h3><p>Choose a lab to view its fictional topology, follow evidence, type permitted commands, complete the objectives and receive a score. Reset any exercise at any time.</p><p>No software installation, accounts, virtual machines or external training servers required.</p></div>
+   <div id="lab-workspace" hidden>
+    <div class="lab-topbar"><div><span id="lab-track-name" class="eyebrow"></span><h3 id="lab-title"></h3><p id="lab-description" class="muted"></p></div><div class="actions"><button id="lab-reset" class="button secondary">↺ Reset</button><button id="lab-export" class="button secondary">↓ Transcript</button></div></div>
+    <div class="lab-two-col"><section><h3>Fictional topology</h3><div id="lab-topology" class="lab-topology"></div></section><section><h3>Mission objectives</h3><div id="lab-goals" class="lab-goals"></div></section></div>
+    <p id="lab-status" class="lab-status" role="status" aria-live="polite"></p>
+    <div class="lab-terminal"><div class="lab-terminal-heading"><span aria-hidden="true">● ● ●</span><strong>ZeroGuard simulator console</strong><small>Commands restricted to this exercise</small></div><div id="lab-terminal-output" class="lab-terminal-output" role="log" aria-label="Simulation output" aria-live="polite"></div><div class="lab-terminal-input"><span aria-hidden="true">lab&gt;</span><input id="lab-command" type="text" aria-label="Type an allowed synthetic lab command" autocomplete="off" spellcheck="false" placeholder="Type help, topology, status or a guided command"><button id="lab-run" class="button primary">Run</button><button id="lab-hint" class="button secondary">Hint</button></div></div>
+    <p class="muted lab-footnote">Complete the mission using the simulator's constrained command set. Help and hints do not run external commands. Scenario transcripts contain fictional data only.</p>
+   </div>
+  </div>
+ </div>
+</section>
+<section id="toolbox" class="page">
+ <div class="academy-header"><div><div class="eyebrow">OFFLINE NETWORK & SECURITY TOOLS</div><h2>Research Toolbox</h2><p class="muted">Client-side calculations and references, bundled into ZeroGuard. Calculations never leave your browser and do not probe any real host.</p></div></div>
+ <div class="dashboard-grid"><article class="panel"><h3>IPv4 CIDR & subnet calculator</h3><p class="muted">Network, netmask, host range and broadcast address.</p><div class="toolbar"><input id="tool-cidr-input" type="text" aria-label="IPv4 CIDR" value="192.168.10.25/27"><button class="button primary" id="tool-cidr-calculate">Calculate</button></div><div id="tool-cidr-result" role="status" aria-live="polite"></div></article>
+ <article class="panel"><h3>Defensive network workflow</h3><p class="muted">For a new traffic or security issue, establish scope, inspect available records, isolate the fault domain, identify trust boundaries, propose a low-impact change and verify under approval.</p><h3 class="spaced">OT safety checkpoint</h3><p>Do not actively scan protection relays or controllers. Use diagrams, already-authorized captures and approved change windows.</p></article></div>
+ <article class="panel spaced"><div class="panel-head"><h3>Protocol & service quick reference</h3></div><input id="tool-port-search" class="tool-port-search" type="search" placeholder="Filter port, transport, protocol or purpose…" aria-label="Search protocol quick reference"><div class="table-scroll"><table class="datatable"><thead><tr><th>Port</th><th>Transport</th><th>Service</th><th>Typical purpose</th></tr></thead><tbody id="tool-ports"></tbody></table></div><p class="muted">Port numbers are conventions, not proof that the associated service is present or vulnerable.</p></article>
+</section>
 <section id="about" class="page"><div class="section-head"><div><h2>Using ZeroGuard</h2><p>Evidence-aware cybersecurity triage for IT, OT, and security operations.</p></div></div><div class="panel prose"><h3>Interpreting threat information</h3><p><strong>KEV</strong> means CISA has evidence of exploitation. It does not alone prove pre-patch (“zero-day”) exploitation. <strong>CVSS</strong> estimates intrinsic vulnerability severity, not your business impact. <strong>EPSS</strong> estimates the probability of exploitation in the next 30 days using FIRST's statistical model. Scores can be unavailable.</p><p><strong>Risk-based triage:</strong> start with KEV membership, then assess affected asset inventory, exposure, business criticality and vendor remediation requirements. The priority sort in this app is a convenience heuristic, not an official risk score.</p><p><strong>OT/ICS:</strong> category matching is indicative only. Check CISA ICS advisories, vendor bulletins, affected firmware, OT change control and maintenance windows.</p><p><strong>Indicators:</strong> URLs may be dangerous. The interface deliberately does not make malicious links clickable.</p><p><strong>Updates:</strong> GitHub Actions builds a source-attributed data snapshot every six hours. The browser checks for an updated snapshot every 15 minutes when open. Scheduler delays and failed upstream feeds can occur; see Source health.</p><p><strong>Privacy:</strong> Personal bookmarks remain in local browser storage; there is no account-based storage or telemetry in the app.</p></div></section>
 <footer>ZeroGuard Pro · Evidence-aware security intelligence · Verify all actions with authoritative sources and asset inventory.</footer>
 </main></div>
