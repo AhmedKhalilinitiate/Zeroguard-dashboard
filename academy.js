@@ -242,5 +242,10 @@ function init(){
  for(const lab of engine.labs){if(!lab.topology.length)console.warn("Scenario missing synthetic topology",lab.id);}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+// Same-origin app shell enables cached study modules after the first successful visit.
+// Live threat intelligence remains network-only and is never cached as current.
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
+ navigator.serviceWorker.register("./sw.js").catch(()=>{/* Offline mode is optional. */});
+}
 window.ZeroGuardAcademy={cidr,openLab,runLabCommand,openLesson,openArticle,getProgress:()=>typeof structuredClone==="function"?structuredClone(progress):JSON.parse(JSON.stringify(progress))};
 })();
