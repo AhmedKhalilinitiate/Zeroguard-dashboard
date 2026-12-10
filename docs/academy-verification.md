@@ -12,3 +12,5 @@ Scope: public dashboard entry, four Academy tracks, synthetic browser labs, the 
 | UX | Keyboard-accessible step links, labeled horizontally scrollable topology, text cable and status evidence, mobile input sizing and separation of Academy and Architecture entry points. |
 
 No production outage, load test, vendor POC, third-party exam booking, or formal WCAG conformance assertion. Browser tests exercise fictional scenarios and do not certify real installations.
+
+A live Chrome check at 1363×936 discovered that the sticky navigation outgrew the viewport and the Architecture Builder button could sit below the screen. The sidebar now scrolls independently on desktop and mobile; test direct navigation through the sidebar, not only deep links.
