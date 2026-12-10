@@ -121,6 +121,10 @@ ZeroGuard now provides dedicated **OT Security**, **xIoT & Connected Systems** a
 
 The local review form remains available for new source candidates. It does not fetch material or verify rights by itself.
 
+### Production and traffic readiness
+
+See [measured snapshot size, performance decisions, and release gates](docs/production-scale.md).
+
 ### Educator pathways
 
 Use dedicated pages for track-specific sequencing, open each original lesson in the Academy and complete the matching synthetic lab. Knowledge checks and lab scores remain browser-local. Keep training exports and any collected curator source notes under your organization's data-handling rules.
