@@ -12,6 +12,8 @@ const fixture={
  vulnerabilities:[
   {id:"CVE-2026-99998",vendor:"Node.js",product:"runtime",source:["NVD"],nvdRejected:true,cvss:10},
   {id:"CVE-2026-99999",published:"2026-10-22",date:"2026-10-22",vendor:"Node.js",product:"runtime",description:"Example recent",source:["NVD"],inKEV:false,category:"it",cvss:8.2,epss:.2},
+  {id:"CVE-2024-00001",published:"2024-01-01",vendor:"Multiple vendors",product:"Example",identityEvidence:{vendors:["Vendor Alpha","Vendor Beta"]},source:["NVD"],category:"it"},
+  {id:"CVE-2024-00002",published:"2024-01-01",vendor:"Unknown",source:["NVD"],category:"it"},
   {id:"CVE-2025-12345",published:"2025-02-05",date:"2025-02-05",vendor:"Siemens",product:"PLC",description:"Older",source:["CISA KEV"],inKEV:true,category:"ot",cvss:9.3,epss:.82,action:"Install vendor update",affectedSystems:[{name:"Siemens RUGGEDCOM RSG2100",version:"Version not specified",source:"CISA KEV"}]}
  ],
  sources:{kev:{ok:true,count:1},nvd:{ok:true,count:2},ioc_ipsum:{ok:true,count:1}},
@@ -80,6 +82,15 @@ const fixture={
  w.document.querySelector('[data-view="vulnerabilities"]').click();
  const rows=w.document.querySelectorAll("#vulnerability-table tbody tr");
  assert.equal(rows[0].textContent.includes("CVE-2026-99999"),true,"Newest CVE must display first despite lower priority");
+ const table=w.document.getElementById("vulnerability-table");
+ assert.match(table.textContent,/Vendor Alpha, Vendor Beta/);
+ assert.doesNotMatch(table.textContent,/Manufacturer not established|Multiple vendors/);
+ const review=table.querySelector('[aria-label="Filter manufacturer evidence"]');
+ review.value="review";review.dispatchEvent(new w.Event("change",{bubbles:true}));
+ assert.match(table.textContent,/CVE-2024-00002/);
+ assert.doesNotMatch(table.textContent,/CVE-2024-00001/);
+ table.querySelector("tbody tr td:nth-child(2) button").click();
+ assert.match(w.document.getElementById("detail-body").textContent,/needs manufacturer evidence/);
  w.document.getElementById("global-search-open").click();
  const q=w.document.getElementById("global-query");q.value="Node.js";
  w.document.getElementById("global-search-button").click();
