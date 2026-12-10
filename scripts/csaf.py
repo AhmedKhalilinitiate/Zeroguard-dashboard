@@ -66,6 +66,29 @@ def product_names(doc):
         if p.get("product_id") and p.get("name"):result[p["product_id"]]=str(p["name"])
     return result
 
+def product_vendors(doc):
+    """Only the explicit vendor enclosing a branch product ID is evidence."""
+    candidates = {}
+
+    def walk(branches, vendor=""):
+        for branch in branches or []:
+            if not isinstance(branch, dict):
+                continue
+            owner = vendor
+            if branch.get("category") == "vendor":
+                name = branch.get("name")
+                owner = name.strip() if isinstance(name, str) else ""
+                if owner.lower() in {"unknown", "unspecified", "n/a", "*", "-", "various", "not identified"}:
+                    owner = ""
+            product = branch.get("product")
+            if isinstance(product, dict) and isinstance(product.get("product_id"), str):
+                candidates.setdefault(product["product_id"], set()).add(owner)
+            walk(branch.get("branches"), owner)
+
+    walk((doc.get("product_tree") or {}).get("branches"))
+    return {pid: next(iter(names)) for pid, names in candidates.items()
+            if len(names) == 1 and "" not in names}
+
 def parse_advisory(raw, source_url, kind):
     if not source_url.startswith(BASE + kind + "/white/"):
         raise ValueError("Untrusted advisory location")
@@ -88,6 +111,7 @@ def parse_advisory(raw, source_url, kind):
             "source": "CISA CSAF " + kind, "date": date,
             "advisoryId": advisory_id, "reportedZeroDay": False, "cves": []}
     names = product_names(raw)
+    vendors = product_vendors(raw)
     changes = []
     for v in raw.get("vulnerabilities") or []:
         cve = str(v.get("cve") or "").strip().upper()
@@ -125,7 +149,7 @@ def parse_advisory(raw, source_url, kind):
         changes.append({"id": cve, "description": desc, "remediation": selected,
                         "cvss": cvss, "date": date, "source": "CISA CSAF " + kind,
                         "advisoryUrl": source_url, "products": (selected or {}).get("products") or [],
-                        "affectedSystems": affected.csaf_affected(v,names,"CISA CSAF "+kind,source_url)})
+                        "affectedSystems": affected.csaf_affected(v,names,"CISA CSAF "+kind,source_url,vendors)})
     news["cves"] = list(dict.fromkeys(news["cves"]))
     news["remediationCount"] = sum(1 for c in changes if c["remediation"])
     return news, changes
