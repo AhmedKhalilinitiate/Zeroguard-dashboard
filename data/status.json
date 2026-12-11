@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-10T20:28:49Z",
-  "records": 13573,
+  "generatedAt": "2026-12-11T11:37:07Z",
+  "records": 13667,
   "sources": {
     "kev": {
       "ok": true,
@@ -11,30 +11,30 @@
       "collectorVersion": 2,
       "ok": false,
       "partial": true,
-      "count": 2338,
-      "requests": 40,
-      "verifiedSlices": 25,
-      "preferredWindowMs": 21600000,
+      "count": 148,
+      "requests": 36,
+      "verifiedSlices": 7,
+      "preferredWindowMs": 900000,
       "totalResults": null,
       "processed": 0,
       "uniqueProcessed": 0,
-      "windowStart": "2026-11-27T08:55:33.000",
-      "windowEnd": "2026-11-27T14:55:33.000",
+      "windowStart": "2026-11-27T17:17:41.906",
+      "windowEnd": "2026-11-27T17:18:10.031",
       "pageSize": 62,
       "identityLedgerVerified": true,
       "coverageStart": "2026-11-24T07:25:33.000",
-      "completedThrough": "2026-11-27T08:55:33.000",
+      "completedThrough": "2026-11-27T17:17:41.906",
       "catchUpThrough": "2026-12-10T20:28:49.875",
-      "lagHours": 323.55,
+      "lagHours": 330.32,
       "cursor": {
         "version": 2,
-        "start": "2026-11-27T08:55:33.000",
-        "end": "2026-11-27T14:55:33.000",
+        "start": "2026-11-27T17:17:41.906",
+        "end": "2026-11-27T17:18:10.031",
         "offset": 0,
         "pageSize": 62,
         "catchUpThrough": "2026-12-10T20:28:49.875"
       },
-      "error": "",
+      "error": "The read operation timed out",
       "scope": "Contiguous modified-time slices from coverageStart; not all NVD history or an atomic snapshot",
       "url": "https://services.nvd.nist.gov/rest/json/cves/2.0"
     },
@@ -75,23 +75,23 @@
       "count": 0,
       "attempted": 12,
       "failed": 0,
-      "eligibleAtStart": 7065,
+      "eligibleAtStart": 6916,
       "scope": "Bounded per-CVE identity refresh, not historical coverage",
       "url": "https://nvd.nist.gov/"
     },
     "cna_identity": {
-      "ok": false,
-      "count": 249,
+      "ok": true,
+      "count": 233,
       "attempted": 250,
-      "failed": 1,
-      "noEvidence": 0,
-      "eligibleAtStart": 7108,
+      "failed": 0,
+      "noEvidence": 17,
+      "eligibleAtStart": 6922,
       "scope": "Bounded official CVE List identity enrichment",
       "url": "https://github.com/CVEProject/cvelistV5"
     },
     "epss": {
       "ok": true,
-      "count": 13475,
+      "count": 13561,
       "url": "https://www.first.org/epss/"
     },
     "rss_BleepingComputer": {
@@ -124,11 +124,11 @@
     "identity_quality": {
       "ok": true,
       "scope": "Identity evidence coverage, not source availability",
-      "count": 13515,
-      "vendorIdentified": 6679,
-      "productIdentified": 8273,
-      "structuredCPE": 1377,
-      "unknownIdentity": 6837
+      "count": 13605,
+      "vendorIdentified": 6915,
+      "productIdentified": 8438,
+      "structuredCPE": 1384,
+      "unknownIdentity": 6691
     }
   }
 }
