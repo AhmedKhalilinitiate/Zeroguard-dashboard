@@ -181,6 +181,10 @@ def nvd(records):
     days = max(1, min(int(os.getenv("NVD_DAYS", "7")), 90))
     width = timedelta(hours=max(1, min(int(os.getenv("NVD_WINDOW_HOURS", "12")), 24)))
     budget = max(1, min(100, int(os.getenv("NVD_MAX_PAGES", "40"))))
+    catchup_budget = max(budget, min(100, int(os.getenv("NVD_CATCHUP_MAX_PAGES", str(budget)))))
+    deadline = time.monotonic() + max(30, min(1200, int(os.getenv("NVD_MAX_SECONDS", "900"))))
+    request_timeout = 28
+    pacing_seconds = 6.1
     min_width = timedelta(milliseconds=1)
     now = NOW.replace(microsecond=(NOW.microsecond // 1000) * 1000)
     fmt = lambda d: d.astimezone(timezone.utc).replace(tzinfo=None).isoformat(timespec="milliseconds")
@@ -209,6 +213,8 @@ def nvd(records):
     if not target or target <= start or target > now:
         target = now
     start = min(start, target)
+    if now - start > timedelta(hours=24):
+        budget = catchup_budget
     preferred_ms = previous.get("preferredWindowMs")
     preferred = width if type(preferred_ms) is not int or preferred_ms < 1 else min(width,timedelta(milliseconds=min(preferred_ms,86_400_000)))
     end = min(start + preferred, target)
@@ -228,15 +234,22 @@ def nvd(records):
                 and type(cursor.get("expectedTotal")) is int and cursor["expectedTotal"] > len(ledger) > 0):
             ids_seen, offset, expected = set(ledger), len(ledger), cursor["expectedTotal"]
     error = ""
+    stop_reason = ""
     while start < target and requests < budget:
-        if requests:
-            time.sleep(6.1)
+        # Hand control back to the rest of ingestion before the workflow timeout
+        # can discard the verified watermark. Allow for pacing and one request.
+        delay = pacing_seconds if requests else 0
+        if time.monotonic() + delay + request_timeout > deadline:
+            stop_reason = "time_budget"
+            break
+        if delay:
+            time.sleep(delay)
         params = {"lastModStartDate":fmt(start), "lastModEndDate":fmt(end),
                   "resultsPerPage":page_size, "startIndex":offset}
         requests += 1
         try:
             url = base + "?" + urllib.parse.urlencode(params)
-            data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=28).decode("utf-8-sig"))
+            data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=request_timeout).decode("utf-8-sig"))
             batch, total = data.get("vulnerabilities"), data.get("totalResults")
             if not isinstance(batch, list) or type(total) is not int or total < 0 or data.get("startIndex") != offset:
                 raise ValueError("Invalid NVD page metadata")
@@ -293,6 +306,8 @@ def nvd(records):
     lag_hours = round(max(0, (now-completed).total_seconds()/3600), 2) if completed else None
     reached_target = completed is not None and completed >= target and not error
     current = reached_target and completed >= now
+    if not stop_reason:
+        stop_reason = "error" if error else "caught_up" if current else "request_budget"
     new_cursor = None
     if not reached_target:
         new_cursor = {"version":2, "start":fmt(start), "end":fmt(end), "offset":offset,
@@ -300,7 +315,7 @@ def nvd(records):
         if offset:
             new_cursor.update(seenIds=sorted(ids_seen), expectedTotal=expected)
     STATS["nvd"] = {"collectorVersion":2, "ok": current, "partial": not current, "count": visited,
-                    "requests":requests, "verifiedSlices":slices, "preferredWindowMs":int(preferred.total_seconds()*1000), "totalResults": total,
+                    "requests":requests, "requestBudget":budget, "stopReason":stop_reason, "verifiedSlices":slices, "preferredWindowMs":int(preferred.total_seconds()*1000), "totalResults": total,
                     "processed":offset, "uniqueProcessed":len(ids_seen),
                     "windowStart":fmt(start), "windowEnd":fmt(end), "pageSize":page_size,
                     "identityLedgerVerified": bool(completed), "coverageStart":fmt(origin),
