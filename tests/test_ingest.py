@@ -101,6 +101,41 @@ class NvdCatchUpTests(unittest.TestCase):
         self.assertNotIn("CVE-2026-10001",records)
         self.assertEqual(done["cursor"]["start"],done["completedThrough"])
 
+    def test_dense_burst_reuses_verified_width_and_grows_afterward(self):
+        from datetime import datetime, timedelta
+
+        origin = datetime.fromisoformat(self.START)
+        # One record per second until the end of a bulk modification burst.
+        # Keep IDs and timestamps stable across overlapping inclusive queries.
+        events = [(origin+timedelta(seconds=i), f"CVE-2026-{10000+i}")
+                  for i in range(100)]
+
+        def respond(q):
+            start = datetime.fromisoformat(q["lastModStartDate"])
+            end = datetime.fromisoformat(q["lastModEndDate"])
+            matching = [(t, c) for t,c in events if start <= t <= end]
+            return {"totalResults":len(matching), "startIndex":0,
+                    "vulnerabilities":[{"cve":{"id":c,"lastModified":t.isoformat()}}
+                                       for t,c in matching[:4]]}
+
+        target = (origin+timedelta(minutes=10)).isoformat(timespec="milliseconds")
+        previous = {"coverageStart":self.START, "preferredWindowMs":16000,
+                    "completedThrough":self.START,
+                    "cursor":{"version":2, "start":self.START, "pageSize":4,
+                              "catchUpThrough":target}}
+        result,calls,_ = self.run_job(previous,respond,max_requests=18,now=target)
+        completed = datetime.fromisoformat(result["completedThrough"])
+        self.assertGreaterEqual(completed, origin+timedelta(seconds=30))
+        for first,second in zip(calls[3:],calls[4:]):
+            self.assertEqual(first["lastModEndDate"],second["lastModStartDate"])
+        self.assertEqual(result["cursor"]["start"], result["completedThrough"])
+
+        resumed,_,records = self.run_job(result,respond,max_requests=80,now=target)
+        self.assertTrue(resumed["ok"])
+        self.assertEqual(resumed["completedThrough"],target)
+        self.assertGreater(resumed["preferredWindowMs"], result["preferredWindowMs"])
+        self.assertIn("CVE-2026-10099", records)
+
     def test_oversize_retries_follow_request_budget_and_resume(self):
         def respond(q):
             if int(q["resultsPerPage"])>62:

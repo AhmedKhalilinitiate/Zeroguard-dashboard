@@ -272,8 +272,10 @@ def nvd(records):
                 # Otherwise every new slice retries the same already-too-dense interval.
                 served_width = end-start
                 preferred = min(width, served_width*2 if total <= page_size//2 else served_width)
-                # Avoid carrying minimum-width fallback as the next ordinary window.
-                preferred = max(min(width,timedelta(minutes=15)),preferred)
+                # Keep sub-minute widths through a dense update burst. Resetting
+                # to 15 minutes here repeatedly bisects an interval that just
+                # proved too dense. Quiet slices still widen to the normal cap.
+                preferred = max(min_width, preferred)
                 start = end  # inclusive shared boundary; records upsert by CVE ID
                 if start == target and target < now:
                     target = now
