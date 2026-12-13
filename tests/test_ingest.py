@@ -40,7 +40,7 @@ class NvdCatchUpTests(unittest.TestCase):
     START = "2026-12-01T00:00:00.000"
     END = "2026-12-02T00:00:00.000"
 
-    def run_job(self, previous, respond, max_requests=12, now=None):
+    def run_job(self, previous, respond, max_requests=12, now=None, catchup_requests=None, clock=None, max_seconds=900):
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
         from urllib.parse import parse_qsl, urlsplit
@@ -56,7 +56,10 @@ class NvdCatchUpTests(unittest.TestCase):
             data = Path(t)
             (data/"intelligence.json").write_text(json.dumps({"sources":{"nvd":previous}}))
             with patch.object(ingest,"NOW",end),patch.object(ingest,"DATA",data),patch.object(ingest,"fetch",fetch), \
-                 patch.object(ingest.time,"sleep") as sleep,patch.dict(ingest.os.environ,{"NVD_MAX_PAGES":str(max_requests),"NVD_WINDOW_HOURS":"12"}):
+                 patch.object(ingest.time,"sleep") as sleep, patch.object(ingest.time,"monotonic",side_effect=clock or (lambda: 0)), \
+                 patch.dict(ingest.os.environ,{"NVD_MAX_PAGES":str(max_requests),"NVD_WINDOW_HOURS":"12",
+                                               "NVD_CATCHUP_MAX_PAGES":str(catchup_requests or max_requests),
+                                               "NVD_MAX_SECONDS":str(max_seconds)}):
                 ingest.nvd(records)
                 self.assertEqual(sleep.call_count,max(0,len(calls)-1))
                 return dict(ingest.STATS["nvd"]),calls,records
@@ -185,6 +188,33 @@ class NvdCatchUpTests(unittest.TestCase):
         self.assertTrue(estimate["identityLedgerVerified"])
         self.assertEqual(estimate["completedThrough"],first["completedThrough"])
         self.assertEqual(estimate["cursor"]["start"],first["completedThrough"])
+
+    def test_larger_request_budget_only_for_backlog(self):
+        respond = lambda q: self.page(q,0)
+        fresh,_,_ = self.run_job(self.legacy(),respond,max_requests=1,catchup_requests=3)
+        self.assertEqual(fresh["requests"],1)
+        self.assertEqual(fresh["requestBudget"],1)
+        self.assertEqual(fresh["stopReason"],"request_budget")
+        older,_,_ = self.run_job(self.legacy(),respond,max_requests=1,catchup_requests=3,
+                                 now="2026-12-03T00:00:00.000")
+        self.assertEqual(older["requests"],3)
+        self.assertEqual(older["requestBudget"],3)
+        self.assertGreater(older["completedThrough"],fresh["completedThrough"])
+        self.assertEqual(older["stopReason"],"request_budget")
+
+    def test_time_budget_persists_verified_boundary_without_an_extra_request(self):
+        respond = lambda q: self.page(q,0)
+        result,calls,_ = self.run_job(self.legacy(),respond,max_requests=100,
+                                      clock=[0,1,45],max_seconds=60)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(result["stopReason"],"time_budget")
+        self.assertEqual(result["error"],"")
+        self.assertTrue(result["partial"])
+        self.assertEqual(result["completedThrough"],calls[0]["lastModEndDate"])
+        resumed,more,_ = self.run_job(result,respond)
+        self.assertEqual(more[0]["lastModStartDate"],result["completedThrough"])
+        self.assertEqual(resumed["completedThrough"],self.END)
+        self.assertEqual(resumed["stopReason"],"caught_up")
 
     def test_missing_paging_metadata_does_not_certify_empty_slice(self):
         r,_,_=self.run_job(self.legacy(),lambda q:{"totalResults":0,"vulnerabilities":[]})

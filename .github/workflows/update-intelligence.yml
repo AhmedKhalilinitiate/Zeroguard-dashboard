@@ -34,6 +34,8 @@ jobs:
         env:
           NVD_DAYS: '7'
           NVD_MAX_PAGES: '40'
+          NVD_CATCHUP_MAX_PAGES: '100'
+          NVD_MAX_SECONDS: '900'
           NVD_WINDOW_HOURS: '12'
           GH_ADVISORY_TOKEN: ${{ github.token }}
         run: python scripts/ingest.py
