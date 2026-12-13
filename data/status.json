@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-12T22:27:02Z",
-  "records": 14014,
+  "generatedAt": "2026-12-13T07:24:18Z",
+  "records": 14954,
   "sources": {
     "kev": {
       "ok": true,
@@ -11,25 +11,25 @@
       "collectorVersion": 2,
       "ok": false,
       "partial": true,
-      "count": 218,
+      "count": 943,
       "requests": 40,
-      "verifiedSlices": 10,
-      "preferredWindowMs": 1800000,
+      "verifiedSlices": 30,
+      "preferredWindowMs": 224992,
       "totalResults": null,
       "processed": 0,
       "uniqueProcessed": 0,
-      "windowStart": "2026-11-30T14:17:13.779",
-      "windowEnd": "2026-11-30T14:18:10.029",
+      "windowStart": "2026-11-30T14:24:08.608",
+      "windowEnd": "2026-11-30T14:27:53.600",
       "pageSize": 62,
       "identityLedgerVerified": true,
       "coverageStart": "2026-11-24T07:25:33.000",
-      "completedThrough": "2026-11-30T14:17:13.779",
+      "completedThrough": "2026-11-30T14:24:08.608",
       "catchUpThrough": "2026-12-10T20:28:49.875",
-      "lagHours": 296.16,
+      "lagHours": 305.0,
       "cursor": {
         "version": 2,
-        "start": "2026-11-30T14:17:13.779",
-        "end": "2026-11-30T14:18:10.029",
+        "start": "2026-11-30T14:24:08.608",
+        "end": "2026-11-30T14:27:53.600",
         "offset": 0,
         "pageSize": 62,
         "catchUpThrough": "2026-12-10T20:28:49.875"
@@ -75,23 +75,23 @@
       "count": 0,
       "attempted": 12,
       "failed": 0,
-      "eligibleAtStart": 6608,
+      "eligibleAtStart": 7314,
       "scope": "Bounded per-CVE identity refresh, not historical coverage",
       "url": "https://nvd.nist.gov/"
     },
     "cna_identity": {
       "ok": true,
-      "count": 234,
+      "count": 247,
       "attempted": 250,
       "failed": 0,
-      "noEvidence": 16,
-      "eligibleAtStart": 6609,
+      "noEvidence": 3,
+      "eligibleAtStart": 7315,
       "scope": "Bounded official CVE List identity enrichment",
       "url": "https://github.com/CVEProject/cvelistV5"
     },
     "epss": {
       "ok": true,
-      "count": 13779,
+      "count": 14719,
       "url": "https://www.first.org/epss/"
     },
     "rss_BleepingComputer": {
@@ -124,11 +124,11 @@
     "identity_quality": {
       "ok": true,
       "scope": "Identity evidence coverage, not source availability",
-      "count": 13787,
-      "vendorIdentified": 7408,
-      "productIdentified": 8903,
-      "structuredCPE": 1396,
-      "unknownIdentity": 6380
+      "count": 14727,
+      "vendorIdentified": 7652,
+      "productIdentified": 9146,
+      "structuredCPE": 1397,
+      "unknownIdentity": 7076
     }
   }
 }
