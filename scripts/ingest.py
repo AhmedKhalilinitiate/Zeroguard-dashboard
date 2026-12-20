@@ -235,6 +235,8 @@ def nvd(records):
             ids_seen, offset, expected = set(ledger), len(ledger), cursor["expectedTotal"]
     error = ""
     stop_reason = ""
+    timeout_retries = 0
+    retry_pending = False
     while start < target and requests < budget:
         # Hand control back to the rest of ingestion before the workflow timeout
         # can discard the verified watermark. Allow for pacing and one request.
@@ -247,6 +249,10 @@ def nvd(records):
         params = {"lastModStartDate":fmt(start), "lastModEndDate":fmt(end),
                   "resultsPerPage":page_size, "startIndex":offset}
         requests += 1
+        if retry_pending:
+            timeout_retries += 1
+            retry_pending = False
+            error = ""
         try:
             url = base + "?" + urllib.parse.urlencode(params)
             data = json.loads(fetch(url, retries=0, max_bytes=3_000_000, timeout=request_timeout).decode("utf-8-sig"))
@@ -300,6 +306,17 @@ def nvd(records):
                 continue
             error = str(exc)[:180]
             break
+        except (TimeoutError, urllib.error.URLError) as exc:
+            cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+            # Retry the exact page once per run, with normal request pacing.
+            # The attempt consumes the existing budget and cannot certify coverage.
+            if (isinstance(cause, TimeoutError) and not timeout_retries and requests < budget
+                    and time.monotonic() + pacing_seconds + request_timeout <= deadline):
+                retry_pending = True
+                error = (str(exc) or type(exc).__name__)[:180]
+                continue
+            error = (str(exc) or type(exc).__name__)[:180]
+            break
         except Exception as exc:
             error = str(exc)[:180]
             break
@@ -315,7 +332,7 @@ def nvd(records):
         if offset:
             new_cursor.update(seenIds=sorted(ids_seen), expectedTotal=expected)
     STATS["nvd"] = {"collectorVersion":2, "ok": current, "partial": not current, "count": visited,
-                    "requests":requests, "requestBudget":budget, "stopReason":stop_reason, "verifiedSlices":slices, "preferredWindowMs":int(preferred.total_seconds()*1000), "totalResults": total,
+                    "requests":requests, "requestBudget":budget, "timeoutRetries":timeout_retries, "stopReason":stop_reason, "verifiedSlices":slices, "preferredWindowMs":int(preferred.total_seconds()*1000), "totalResults": total,
                     "processed":offset, "uniqueProcessed":len(ids_seen),
                     "windowStart":fmt(start), "windowEnd":fmt(end), "pageSize":page_size,
                     "identityLedgerVerified": bool(completed), "coverageStart":fmt(origin),
