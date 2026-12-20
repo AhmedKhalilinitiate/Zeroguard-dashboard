@@ -202,6 +202,45 @@ class NvdCatchUpTests(unittest.TestCase):
         self.assertGreater(older["completedThrough"],fresh["completedThrough"])
         self.assertEqual(older["stopReason"],"request_budget")
 
+    def test_transient_timeout_retries_exact_page_and_catches_up(self):
+        attempts = []
+        def respond(q):
+            attempts.append(q)
+            if len(attempts) == 2:
+                raise ingest.urllib.error.URLError(TimeoutError("read timed out"))
+            return self.page(q,0)
+        result,calls,_ = self.run_job(self.legacy(),respond,max_requests=3)
+        self.assertEqual(calls[1],calls[2])
+        self.assertEqual(result["requests"],3)
+        self.assertEqual(result["timeoutRetries"],1)
+        self.assertEqual(result["verifiedSlices"],2)
+        self.assertEqual(result["completedThrough"],self.END)
+        self.assertEqual(result["error"],"")
+        self.assertTrue(result["ok"])
+
+    def test_persistent_timeout_retains_watermark_and_stops(self):
+        first,_,_ = self.run_job(self.legacy(),lambda q:self.page(q,0),max_requests=1)
+        def respond(q):
+            raise TimeoutError("read timed out")
+        for budget,tries in [(1,1),(5,2)]:
+            result,calls,_ = self.run_job(first,respond,max_requests=budget)
+            self.assertEqual(result["requests"],tries)
+            self.assertEqual(result["timeoutRetries"],tries-1)
+            self.assertEqual(calls,[calls[0]]*tries)
+            self.assertEqual(result["completedThrough"],first["completedThrough"])
+            self.assertEqual(result["cursor"],first["cursor"])
+            self.assertEqual(result["error"],"read timed out")
+            self.assertEqual(result["stopReason"],"error")
+
+    def test_timeout_at_deadline_does_not_retry(self):
+        def respond(q):
+            raise TimeoutError("read timed out")
+        result,calls,_ = self.run_job(self.legacy(),respond,clock=[0,1,30],max_seconds=60)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(result["timeoutRetries"],0)
+        self.assertEqual(result["error"],"read timed out")
+        self.assertIsNone(result["completedThrough"])
+
     def test_time_budget_persists_verified_boundary_without_an_extra_request(self):
         respond = lambda q: self.page(q,0)
         result,calls,_ = self.run_job(self.legacy(),respond,max_requests=100,
