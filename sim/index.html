@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZeroGuard Network Lab | Simulation workspace</title>
-<link rel="stylesheet" href="lab.css?v=3">
-<script defer src="ethernet.js?v=3"></script>
-<script defer src="engine.js?v=3"></script>
-<script defer src="panels.js?v=3"></script>
-<script defer src="ui.js?v=3"></script>
+<link rel="stylesheet" href="lab.css?v=4">
+<script defer src="ethernet.js?v=4"></script>
+<script defer src="convergence.js?v=4"></script>
+<script defer src="engine.js?v=4"></script>
+<script defer src="panels.js?v=4"></script>
+<script defer src="resilience-ui.js?v=4"></script>
+<script defer src="ui.js?v=4"></script>
 </head>
 <body>
 <header>
@@ -17,7 +19,10 @@
 </header>
 <main>
  <nav class="toolbar" aria-label="Scenarios">
-  <button class="primary" id="ethernet">Start Ethernet lab</button><button id="repair">Repair a trunk</button>
+  <button class="primary" id="resilience">Start resilience lab</button>
+  <button id="resilience-blank">New resilient topology</button>
+  <button id="resilience-upgrade" hidden>Upgrade Ethernet to resilience</button>
+  <button id="ethernet">Start Ethernet lab</button><button id="repair">Repair a trunk</button>
   <button id="ethernet-blank">New Ethernet topology</button>
   <button id="routed-ot">Routed example · OT</button><button id="routed-it">Routed example · IT</button><button id="routed-blank">New IPv4 topology</button>
   <button id="upgrade" hidden>Upgrade IPv4 to Ethernet</button>
@@ -30,7 +35,7 @@
    <section id="topology">
     <div class="row"><h2>Topology</h2><span id="summary"></span><div class="toolbar"><button id="fit">Fit</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button></div></div>
     <div class="canvas"><svg id="map" viewBox="0 0 960 600" aria-label="Topology diagram. Use the panels below to edit devices and links." role="img"></svg></div>
-    <p class="fine">Solid data · dashed mirror · dotted telemetry · <b class="amber">forward</b> · <b class="cyan">reply only</b> · <b class="mint">selected event</b>. Drag nodes to reposition. Use Fit for an overview or zoom for port labels.</p>
+    <p class="fine">Solid data · dashed mirror · dotted telemetry · <b class="amber">forward</b> · <b class="cyan">reply only</b> · <b class="mint">selected event</b>. <span id="res-key" hidden><b class="lilac">Violet</b> marks a non-forwarding switch port on the selected VLAN. Red marks an outage.</span> Drag nodes to reposition. Use Fit for an overview or zoom for port labels.</p>
     <nav class="toolbar jump" aria-label="Configure"><a href="#equipment">Devices</a><a href="#wiring">Connections</a><a id="jump-ports" href="#ports">Switch ports</a><a id="jump-ip" href="#ip-config">IPv4 &amp; routes</a><a href="#security">Security policy</a></nav>
    </section>
    <section id="inspector" hidden>
@@ -47,6 +52,22 @@
    </section>
   </div>
   <div class="column">
+   <section id="exercise" hidden>
+    <div class="row"><h2>Failure &amp; recovery</h2><a href="#control-plane">Control plane ↓</a></div>
+    <form class="line" id="drill-form">
+     <label>Fail one cable<select id="cut" required></select></label>
+     <label>Two-way test<select id="drill-case" required></select></label>
+     <button id="drill-run" class="primary">Run drill</button>
+    </form>
+    <p class="fine" id="drill-hint"></p>
+    <div id="drill-view" hidden>
+     <div class="row"><strong id="drill-outcome"></strong><button id="drill-export" disabled>Export drill</button></div>
+     <div id="stages" aria-label="Drill stages"></div>
+     <div id="stage-report" role="status"></div>
+     <button id="exit-drill">Return to live topology</button>
+     <p class="fine">These snapshots use cold starts. Transient interruptions are visible. The score covers baseline, backup and recovery, with protected destinations checked at every step.</p>
+    </div>
+   </section>
    <section id="probe">
     <div class="row"><h2>Trace a flow</h2><span id="clock"></span></div>
     <form id="flow-form" class="probe"><label>Source<select id="from"></select></label><label>Destination<select id="to"></select></label><div id="ip-flow" hidden><label>Source IPv4 interface<select id="source-interface"></select></label><label>Destination IPv4 interface<select id="target-interface"></select></label><label class="check"><input id="reply" type="checkbox" checked> Verify synthetic reply</label></div><label>Service<select id="service"></select></label><label class="check"><input id="marker" type="checkbox"> Synthetic test marker</label><label class="check"><input id="authorized" type="checkbox"> Synthetic access approved</label><label id="ttl-field" hidden>IPv4 TTL<input type="number" min="1" max="255" id="ttl" value="64" required></label><button id="trace-flow" class="primary">Trace</button><label>Expected outcome<select id="want"><option>delivered</option><option>policy</option><option>control</option><option>path</option><option>offline</option><option>design</option></select></label><button id="add-case" type="button">Save as test</button>
@@ -63,10 +84,33 @@
    </section>
   </div>
  </div>
+ <section id="control-plane" hidden>
+  <div class="row"><h2>Control plane</h2><strong id="control-stage"></strong><a href="#exercise">Back to drill ↑</a></div>
+  <div class="split"><div>
+   <div class="row"><h3>Switch ports</h3><label>Inspect VLAN<select id="tree-vlan"></select></label></div>
+   <p class="fine">Lower bridge priority wins. Equal priorities use the device ID. Root ports follow the lowest total cost to the root.</p>
+   <div class="scroll" id="tree-table"></div>
+  </div><div>
+   <h3>Router adjacencies</h3><div class="scroll" id="neighbors"></div>
+   <h3>Advertised networks</h3><div class="scroll" id="stubs"></div>
+  </div></div>
+  <h3>Link-state routes</h3><div class="scroll" id="spf-table"></div>
+  <h3>Configure the live topology</h3>
+  <p class="fine">Only direct switch links participate in the spanning tree. Use Transit on a direct router pair with a shared /30. Choose Advertise on a router’s endpoint or switch cable to announce that subnet. Off keeps routing manual. Cable costs are symmetric. Applying a change exits the drill.</p>
+  <div class="split">
+   <form id="bridge-form" class="line"><label>Switch<select id="bridge" required></select></label>
+    <label>Priority<input id="priority" type="number" min="0" max="61440" step="4096" required></label><button>Apply priority</button></form>
+   <form id="metric-form" class="line"><label>Data cable<select id="metric-link" required></select></label>
+    <label>Cost<input id="metric" type="number" min="1" max="65535" required></label>
+    <label>Link-state routing<select id="routing"><option value="off">Off</option><option value="transit">Transit</option><option value="advertise">Advertise</option></select></label>
+    <button>Apply cable settings</button></form>
+  </div>
+  <p id="control-status" role="status"></p>
+ </section>
  <section id="memory" hidden>
-  <div class="row"><h2>Learned state</h2><span id="totals"></span></div>
-  <p class="fine">Each trace advances one second. MAC entries age after 300 s, ARP after 600 s. Project changes and reloads clear local state. Saved tests always start cold.</p>
-  <div class="toolbar">
+  <div class="row"><h2 id="table-mode">Learned state</h2><span id="totals"></span></div>
+  <p class="fine" id="memory-guide">Each trace advances one second. MAC entries age after 300 s, ARP after 600 s. Project changes and reloads clear local state. Saved tests always start cold.</p>
+  <div class="toolbar" id="table-controls">
    <button id="age-mac">Advance 300 s</button><button id="age-arp">Advance 600 s</button>
    <button id="clear-mac">Clear MAC</button><button id="clear-arp">Clear ARP</button>
   </div>
@@ -111,7 +155,8 @@
  <section id="scope"><h2>Scope and standards evidence</h2>
  <p>This is a fictional training model. Acceptance results describe these exercises only. Use <a href="../standards-coverage.html">Standards Coverage</a> for broader assessment. No result certifies compliance.</p>
  <p>Abstract projects use a forward-only graph. Routed IPv4 adds connected and static routes, cable VLANs and request/reply checks. Ethernet adds bridge ports, deterministic frame events, ARP, MAC learning, ICMP echo and simplified TCP setup for HTTPS, SSH, RDP, OPC UA, Modbus TCP and MQTT. TCP listeners default to open and can be closed per endpoint. Other services are labels.</p>
- <p>Limits include no STP, LAG, dynamic routing, IPv6, TCP retransmission or teardown, real DNS or DHCP messages, service payloads, timing, packet capture, vendor CLI or appliance firmware. Use fictional data and independently validate any proposed deployment in an approved lab.</p>
+ <p>Resilience v4 adds a per-VLAN switch tree and single-domain link-state path calculation. It uses staged snapshots and explicit route advertisements. No BPDU exchange, OSPF packets, convergence timers or vendor protocol implementation. See <a href="https://1.ieee802.org/maintenance/p802-1q-rev/">IEEE 802.1Q</a> and <a href="https://www.rfc-editor.org/rfc/rfc2328">RFC 2328</a>.</p>
+ <p>Limits include no LAG, IPv6, TCP retransmission or teardown, real DNS or DHCP messages, service payloads, timing, packet capture, vendor CLI or appliance firmware. Use fictional data and independently validate any proposed deployment in an approved lab.</p>
  <p><a href="https://1.ieee802.org/maintenance/p802-1q-rev/">IEEE 802.1Q</a> · <a href="https://www.rfc-editor.org/info/rfc826/">ARP</a> · <a href="https://www.rfc-editor.org/rfc/rfc1122">Host requirements</a> · <a href="https://www.rfc-editor.org/rfc/rfc1812">Routers</a> · <a href="https://www.rfc-editor.org/rfc/rfc9293">TCP</a> · <a href="https://csrc.nist.gov/pubs/sp/800/41/r1/final">Firewall policy</a> · <a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT security</a> · <a href="https://www.nist.gov/cyberframework">NIST CSF</a></p>
  <details><summary>Device roles</summary><p id="catalog"></p></details></section>
 </main></body></html>

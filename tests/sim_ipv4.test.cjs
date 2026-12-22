@@ -165,3 +165,6 @@ test("routed UI: load example, trace, modify gateway, edit routes, save acceptan
 
 // Keep the Ethernet suite on the routed CI entry point.
 require("./sim_ethernet.cjs");
+
+// Keep failure and recovery drills on this CI entry point.
+require("./sim_resilience.cjs");
