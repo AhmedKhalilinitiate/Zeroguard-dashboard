@@ -94,3 +94,22 @@ th{position:sticky;top:0;background:#0d1b2b;color:var(--muted)}
 .canvas svg{touch-action:pan-x pan-y}
 .result h3:first-of-type{margin-top:0}
 #topology button{min-height:30px}
+
+/* Version 4 convergence exercises */
+#exercise{border-color:#39786f}
+#drill-form label{flex:1 1 190px}
+#drill-form button{flex:1 1 100%}
+#drill-view .row{margin:10px 0}
+#stages{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+#stages button{min-height:64px;text-align:left;display:grid;gap:5px}
+#stages span{font-size:12px;color:var(--muted)}
+#stages button[aria-pressed=true]{border-color:var(--accent);background:#11403e}
+#stages button[aria-pressed=true] strong{color:var(--accent)}
+#stage-report{background:#0c1b2a;padding:12px;font-size:13px;border-radius:6px;margin:10px 0}
+#stage-report p{margin:4px 0}
+.lilac{color:#c6a4ff}
+#control-stage{color:var(--accent);font-size:14px}
+#control-plane td{font-size:12px}
+#control-status{color:#ffd392}
+#priority,#metric{width:115px}
+@media(max-width:900px){#exercise{order:2}}

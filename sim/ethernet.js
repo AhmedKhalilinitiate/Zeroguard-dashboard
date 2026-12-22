@@ -1,4 +1,4 @@
-/* Synthetic Ethernet and ARP for version 3. No sockets, clocks or device APIs. */
+/* Synthetic Ethernet and ARP for Ethernet and resilience projects. No sockets, clocks or device APIs. */
 (function (root) {
 "use strict";
 const MAC_AGE = 300, ARP_AGE = 600, BROADCAST = "ff:ff:ff:ff:ff:ff";
@@ -116,7 +116,7 @@ function flush(key,kind) {
   if (kind !== "arp") s.mac.clear();
   if (kind !== "mac") s.arp.clear();
 }
-function simulation(t, by, key = session()) {
+function simulation(t, by, key = session(), control = null) {
   const s = stateOf(key);
   const signature = JSON.stringify([t.devices.map(({x,y,label,...d}) => d), t.links]);
   if (s.signature !== signature) {
@@ -187,6 +187,16 @@ function simulation(t, by, key = session()) {
         drop("control",id,link.id,"Port security rejected source "+src,local);
         return;
       }
+      const port=control?.port(id,link.id,local);
+      if (port && port.state !== "forwarding") {
+        const fields={...attrs,link:link.id,vlan:local};
+        if(port.state==="learning"){
+          s.mac.set(macKey(id,local,src),{device:id,link:link.id,vlan:local,mac:src,expires:s.time+MAC_AGE});
+          log("mac-learn",id,src+" on learning port "+link.id,fields);
+        }
+        log("stp-block",id,port.role+" · "+port.state+" ingress",fields);
+        return;
+      }
       queue.push({d:peer,ingress:link,vlan:local,nodes:[...path.nodes,id],
                   links:[...path.links,link.id],vlans:[...path.vlans,local]});
     }
@@ -210,7 +220,7 @@ function simulation(t, by, key = session()) {
       if (seen.has(visit)) {
         flush(key,"both");
         log("drop",id,"L2 cycle on VLAN "+vlan,{...attrs,link:ingress.id,vlan});
-        return {reason:"loop", why:id+": active Ethernet loop on VLAN "+vlan+". Open one link. STP is not modeled."};
+        return {reason:"loop", why:id+": active Ethernet loop on VLAN "+vlan+(control?". Loop outside the modeled switch tree.":". Open one link. STP is not modeled.")};
       }
       seen.add(visit);
       const bridge = d.role === "switch" || d.role === "wireless";
@@ -235,6 +245,11 @@ function simulation(t, by, key = session()) {
         const out = end(outgoing,id);
         if (!member(out,vlan)) {
           log("prune",id,"Egress excludes VLAN "+vlan,{...fields,link:outgoing.id});
+          continue;
+        }
+        const port=control?.port(id,outgoing.id,vlan);
+        if(port && port.state!=="forwarding"){
+          log("stp-block",id,port.role+" · "+port.state+" egress",{...fields,link:outgoing.id});
           continue;
         }
         if (d.role === "diode" && (ingress.b !== id || outgoing.a !== id)) {
@@ -286,7 +301,7 @@ function simulation(t, by, key = session()) {
     }
     return send(node,iface,dst,"IPv4",target,direction,packet,inspect);
   }
-  return {resolve,log,result,sequence};
+  return {resolve,log,result,sequence,control};
 }
 const api = {configure,end,mac,describe,mismatch,session,tables,advance,flush,simulation,MAC_AGE,ARP_AGE};
 if (typeof module === "object" && module.exports) module.exports = api;

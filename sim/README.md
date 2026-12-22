@@ -2,6 +2,42 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Resilience lab release · project version 4
+
+[Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/), export your draft if needed and choose **Start resilience lab**. The fictional site has an operator, a PLC, three switches, an inspection gateway, two routed paths and a DMZ historian. All probes are local calculations.
+
+### Walk through failure and recovery
+
+1. **Run saved tests** should show **5/5**. The suite checks bidirectional HTTPS through the named firewall, local ICMP, an SSH denial, prevention of a synthetic marker and a deliberately short TTL.
+2. In **Failure & recovery**, choose **primary** and the first two-way test. Select **Run drill**. The selected snapshot opens on the backup path. Compare Baseline, Failure detected, Learning and SPF, and Backup active. The west-to-east path should move to `reserveA` and `reserveB`. The switch table shows which port stops discarding, learns and forwards.
+3. Repeat with **northA**. The route to 10.10.30.0/24 changes from the north path at cost 30 to the south path at cost 45. Inspect the reverse route and TCP ACK as well. The local PLC stays reachable during the route change. Restoration passes through modeled Init and Exchange stages before the preferred route returns.
+4. Try **outside**. This is the historian’s only data connection, so the drill must fail. An unused standby link such as **reserveA** also cannot earn failover credit. Use a test whose original path traverses the cable you selected.
+5. Change the northA cost to 60 and repeat the normal trace. The south path should now win. Change the west bridge priority to 32768 to elect east as root. Restore the original settings or reload the example when finished.
+6. **Export drill** records the live topology, seven simulated snapshots, all case summaries, observed events for named checks, port states, neighbor states, route candidates and the selected probe's event trace and learned tables. Ordinary test evidence describes the current steady topology separately.
+
+Snapshots run independently with cold MAC and ARP tables. **Return to live topology** restores the interactive session. The exercise does not change the saved cabling. Control edits or a new live trace exit the drill. Simulated stage order carries no claim about time or packet loss on hardware.
+
+### Evidence rules
+
+- A drill needs a saved two-way delivery case and a powered, connected data cable. The selected path must use the cable at baseline, avoid it during successful failover and return to its original request, reply and ACK links after recovery.
+- Every saved case must pass at baseline, on the backup path and after recovery. Intermediate stages can show an interruption. A failed probe before the firewall gives no credit for a named firewall denial. Any probe expected to produce a named policy denial or marker block that reaches its protected endpoint fails the drill, even during a transition. Truncated packet evidence also fails the drill.
+- The UI reports how many named denials were tested. A connectivity drill with no named negative cases provides no firewall assurance. Use event conditions on the intended device. The tests cover only the specified cases and the selected single failure.
+
+### Scope of the control plane
+
+**Switching.** Direct switch pairs participate in a separate synthetic spanning tree for each VLAN admitted at both ends. Each connected component elects its lowest-priority bridge, with device ID as the deterministic tie break. A non-root chooses its least-cost path and prefers the lower-ranked neighbor on a tie. Designated ports win by root distance then bridge rank. An alternate discards data and cannot learn a source MAC. A learning port can learn but cannot forward. New forwarding ports wait for convergence. During changes the model blocks before opening a new path. The topology map marks links with a non-forwarding end on the inspected VLAN. Loops through out-of-scope transparent devices retain the bounded loop diagnostic.
+
+**Routing.** Cable costs are positive integers up to 65535 and are symmetric. Enable **Transit** on two directly connected routers or policy gateways with distinct addresses on one /30. A reused transit subnet, invalid address pair, power loss or cable failure prevents a full adjacency. Choose **Advertise** on a router's active stub cable to announce its connected subnet. A stub requires one router and an interface. **Off** leaves that cable out of this calculation. Only explicitly advertised stubs propagate. The model computes least-cost paths across active adjacencies, includes the destination stub cost and breaks equal-cost paths by first-hop device ID. An origin ID breaks ties between equally priced advertisements. Changed paths stay pending through the transition. The table shows candidates. A more specific prefix wins, with connected, static and learned routes preferred in that order for ties. A manual static route can still black-hole traffic when its link goes down.
+
+**Limits.** The v4 project supports up to 64 distinct VLANs, 100 devices, 200 links and 100 saved tests. This is a bounded, single-domain learning model. It has no BPDU or link-state message exchange, STP timers, hardware bridge IDs, real OSPF neighbor negotiation, LSAs, DR election, areas, ECMP, authentication or packet-level convergence measurement. The **Full**, **Init** and **Exchange** labels explain phases. The snapshots do not reproduce all protocol transitions. Do not infer production redundancy, compliance or vendor compatibility.
+
+**Compatibility.** Opening older projects keeps their version and forwarding model. **Upgrade Ethernet to resilience** copies an Ethernet v3 configuration into a v4 draft with switch priority 32768, cable cost 10 and link-state routing off. Export the v3 draft first to retain it. For a new site, choose **New resilient topology**. Edit bridge priorities and routing modes under **Control plane**.
+
+**Review and sources.** The Node suite exercises election, VLAN isolation, route withdrawal, ingress learning, fault recovery, firewall evidence and browser state. For an independent graph calculation, run `python3 tests/verify_resilience.py` from the repository root with NetworkX 3.4.2 and Node installed. It uses Floyd–Warshall distances on 500 seeded graphs, separately checking port roles, costs and first hops. NetworkX is optional and is not shipped to the browser.
+
+- [IEEE 802.1Q](https://1.ieee802.org/maintenance/p802-1q-rev/) provides the bridge and VLAN context. [Cisco spanning tree documentation](https://www.cisco.com/c/en/us/td/docs/switches/datacenter/nexus5500/sw/layer2/7x/b_5500_Layer2_Config_7x/config_rapid_pvst_.pdf) informs the port-role and state examples.
+- [RFC 2328 §10](https://www.rfc-editor.org/rfc/rfc2328#section-10) and [§16.1](https://www.rfc-editor.org/rfc/rfc2328#section-16.1) inform neighbor progression and shortest-path computation. [NIST SP 800-82 Rev. 3](https://csrc.nist.gov/pubs/sp/800/82/r3/final) provides context on OT availability and segmentation.
+
 ## Ethernet lab release · project version 3
 
 [Open the simulation workspace](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/) and select **Start Ethernet lab**. Export the current draft first if you want to keep it. Nothing in the lab needs a real IP address, operational configuration, device credentials or an appliance image.
@@ -49,7 +85,7 @@ Run `node --test tests/sim_workspace.test.cjs tests/sim_ipv4.test.cjs tests/netw
 
 ## Fidelity boundaries
 
-Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. No version simulates physical packets, STP, LAG, dynamic routing, route recursion, ECMP, IPv6, IPv4 link-local addressing (169.254/16), NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. A cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
+Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. Version 4 adds the staged control-plane exercises described above. No version simulates physical packets, real STP or OSPF messaging, LAG, route recursion, ECMP, IPv6, IPv4 link-local addressing (169.254/16), NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. A cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
 
 Every piece of equipment is an abstract role. DNS, DHCP, NTP, directory, backup, xIoT, cloud and AI are generic endpoints or service labels; CMC, SIEM, XDR, FortiManager-like and other consoles are not branded vendor software. Physical media are labels, not vendor port compatibility. The existing guided labs remain the place for maintenance and standards workflows. No code emits packets or connects to real devices. Do not enter operational configurations; use fictional lab data. Real deployment requires approved site-specific maintenance and validation.
 
@@ -66,4 +102,4 @@ Every piece of equipment is an abstract role. DNS, DHCP, NTP, directory, backup,
 - [NIST SP 800-82 Rev. 3](https://csrc.nist.gov/pubs/sp/800/82/r3/final) informs OT availability and segmentation; [NIST CSF](https://www.nist.gov/cyberframework) frames security outcomes.
 - [Cisco Packet Tracer](https://www.netacad.com/courses/packet-tracer) illustrates actual protocol simulation, distinct from the model here.
 
-Remaining engineering work includes spanning tree, routing protocols, service-level protocol exchanges, independent device validation, standards-backed acceptance mappings and isolated emulation adapters with licensed images and appropriate compute. GitHub Pages alone cannot run appliance VMs.
+Remaining engineering work includes timed convergence, protocol messages, multi-area routing, service-level protocol exchanges, independent device validation, standards-backed acceptance mappings and isolated emulation adapters with licensed images and appropriate compute. GitHub Pages alone cannot run appliance VMs.

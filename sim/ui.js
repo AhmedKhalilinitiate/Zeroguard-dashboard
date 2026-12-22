@@ -8,6 +8,11 @@ function pick(id,options){const s=$(id),v=s.value;s.replaceChildren(...options.m
 const choices=a=>a.map(x=>[x,x]),deviceChoices=a=>a.map(x=>[x.id,x.label+" · "+x.zone]);
 const endpoint=d=>["endpoint","console"].includes(m.roles[d.role]);
 const panels=window.ZGPanels?.({m,$,get,el,btn,pick,project:()=>t,changed,draw});
+const resilience=window.ZGResilienceUI?.({m,$,get,el,btn,pick,project:()=>t,changed,draw,download,
+ show:(trace,name,tables)=>{
+  last=trace?{...trace,query:trace,stage:name}:null;
+  panels.display(last,tables);renderResults();
+ }});
 function saveDraft(){try{localStorage.setItem("zg-workspace-v1",JSON.stringify(t));}catch{}}
 function changed(msg){last=results=null;render();saveDraft();note(msg);}
 function nextId(){while(t.links.some(l=>l.id==="link"+serial))serial++;return "link"+serial++;}
@@ -19,12 +24,12 @@ $("fit").onclick=()=>zoom(0);
 $("zoom-in").onclick=()=>zoom(200);
 $("zoom-out").onclick=()=>zoom(-200);
 function draw(){const selected=panels?.selected();const map=$("map"),by=new Map(t.devices.map(d=>[d.id,d]));map.replaceChildren();
- for(const l of t.links){const a=by.get(l.a),b=by.get(l.b);map.append(sv("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,"data-link":l.id,stroke:selected?.link===l.id?"#6bfad3":!l.up?"#bd5960":last?.traversedLinks.includes(l.id)?"#ffcd77":last?.returnLinks?.includes(l.id)?"#79e2f5":"#66899c","stroke-width":selected?.link===l.id?7:l.kind==="data"?3:2,"stroke-dasharray":l.kind==="mirror"?"8 5":l.kind==="telemetry"?"2 5":"none"}));}
- if(t.version===3&&t.links.length<=24){
+ for(const l of t.links){const a=by.get(l.a),b=by.get(l.b),status=resilience?.line(l);map.append(sv("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,"data-link":l.id,stroke:selected?.link===l.id?"#6bfad3":!l.up||!a.online||!b.online||status==="down"?"#fa777e":status==="blocked"?"#c6a4ff":last?.traversedLinks.includes(l.id)?"#ffcd77":last?.returnLinks?.includes(l.id)?"#79e2f5":"#66899c","stroke-width":selected?.link===l.id?7:l.kind==="data"?3:2,"stroke-dasharray":l.kind==="mirror"?"8 5":l.kind==="telemetry"?"2 5":"none"}));}
+ if(t.version>=3&&t.links.length<=24){
   for(const l of t.links.filter(l=>l.kind==="data")){
    const a=by.get(l.a),b=by.get(l.b),{ports:p}=l;
    const v=p.a.vlan??p.b.vlan;
-   const caption=l.id+(p.a.mode==="trunk"?" · trunk":v?" · "+v:"");
+   const caption=l.id+(p.a.mode==="trunk"?" · trunk":v&&l.id.length<8?" · "+v:"");
    if(Math.hypot(a.x-b.x,a.y-b.y)<185)continue;
    const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
    map.append(sv("text",{x:cx,y:cy-7,fill:m.eth.mismatch(l)?"#ffac8e":"#a6cadb","font-size":13,"text-anchor":"middle",stroke:"#091927","stroke-width":5,"paint-order":"stroke"},caption));
@@ -35,16 +40,16 @@ function draw(){const selected=panels?.selected();const map=$("map"),by=new Map(
 }
 $("map").onpointermove=e=>{if(!drag)return;const map=$("map"),r=map.getBoundingClientRect(),d=t.devices.find(x=>x.id===drag);if(!d||!r.width||!r.height)return;d.x=Math.round(Math.max(65,Math.min(895,(e.clientX-r.left)/r.width*960)));d.y=Math.round(Math.max(30,Math.min(570,(e.clientY-r.top)/r.height*600)));draw();};
 $("map").onpointerup=$("map").onpointercancel=()=>{if(drag){drag=null;saveDraft();}};
-function render(){panels?.reset();draw();$("summary").textContent=t.devices.length+" devices · "+t.links.length+" links";
+function render(){resilience?.reset();panels?.reset();draw();$("summary").textContent=t.devices.length+" devices · "+t.links.length+" links";
  for(const id of ["link-from","link-to"])pick(id,deviceChoices(t.devices));
  for(const id of ["from","to"])pick(id,deviceChoices(t.devices.filter(endpoint)));
  pick("policy-device",deviceChoices(t.devices.filter(d=>m.roles[d.role]==="policy")));
  $("devices").replaceChildren(...t.devices.map(d=>{const box=el("div");box.className="card";const zone=document.createElement("select"),vlan=document.createElement("input");zone.setAttribute("aria-label",d.label+" zone");for(const z of m.zones){const o=el("option",z);o.value=z;zone.append(o);}zone.value=d.zone;vlan.type="number";vlan.min=1;vlan.max=4094;vlan.value=d.vlan;vlan.setAttribute("aria-label",d.label+" VLAN");vlan.hidden=t.version>=2;box.append(el("p",d.label+" · "+d.role+" · "+d.zone+(t.version===1?" / VLAN "+d.vlan:"")),btn(d.online?"Power off":"Restore power",()=>{d.online=!d.online;changed("Device state updated.");}),btn("Mode: "+d.mode,()=>{d.mode=d.mode==="observe"?"prevent":"observe";changed("Mode changed; only relevant modeled roles enforce it.");}),btn("Remove",()=>{m.removeDevice(t,d.id);changed("Device and dependent links/tests removed.");}),zone,vlan,btn(t.version>=2?"Apply zone":"Apply zone/VLAN",()=>{if(t.version===1){const n=Number(vlan.value);if(!Number.isInteger(n)||n<1||n>4094){note("Enter VLAN 1–4094.");return;}d.vlan=n;}d.zone=zone.value;changed(t.version>=2?"Device zone changed.":"Device zone and VLAN changed.");}));return box;}));
- $("links").replaceChildren(...t.links.map(l=>{const box=el("div",l.id+" · "+l.a+" → "+l.b+" · "+l.kind+" / "+l.medium+(t.version===3?"":" / "+l.vlan)+" ");box.className="link-row";box.append(btn(l.up?"Disconnect":"Reconnect",()=>{l.up=!l.up;changed("Link state changed.");}),btn("Remove",()=>{m.removeLink(t,l.id);changed("Link and dependent interface, route or test references removed.");}));if(l.kind==="data"&&t.version!==3){const v=document.createElement("input");v.type="number";v.min=1;v.max=4094;v.value=l.vlan;v.setAttribute("aria-label","VLAN for cable "+l.id);box.append(v,btn("Apply cable VLAN",()=>{try{m.setLinkVlan(t,l.id,v.value);changed("Cable VLAN changed; IPv4 configuration retained.");}catch(e){note(e.message);}}));}return box;}));
+ $("links").replaceChildren(...t.links.map(l=>{const box=el("div",l.id+" · "+l.a+" → "+l.b+" · "+l.kind+" / "+l.medium+(t.version>=3?"":" / "+l.vlan)+" ");box.className="link-row";box.append(btn(l.up?"Disconnect":"Reconnect",()=>{l.up=!l.up;changed("Link state changed.");}),btn("Remove",()=>{m.removeLink(t,l.id);changed("Link and dependent interface, route or test references removed.");}));if(l.kind==="data"&&t.version<3){const v=document.createElement("input");v.type="number";v.min=1;v.max=4094;v.value=l.vlan;v.setAttribute("aria-label","VLAN for cable "+l.id);box.append(v,btn("Apply cable VLAN",()=>{try{m.setLinkVlan(t,l.id,v.value);changed("Cable VLAN changed; IPv4 configuration retained.");}catch(e){note(e.message);}}));}return box;}));
  renderRules();renderIP();renderResults();
 }
 function renderRules(){const d=t.devices.find(x=>x.id===get("policy-device"));$("rules").replaceChildren(...(d?.rules||[]).map((r,i)=>{const box=el("div",(i+1)+". "+r.from+" → "+r.to+" · "+r.service+" · "+r.action+" ");box.append(btn("Move up",()=>{if(i){[d.rules[i],d.rules[i-1]]=[d.rules[i-1],d.rules[i]];changed("Policy order changed.");}}),btn("Delete",()=>{d.rules.splice(i,1);changed("Rule deleted.");}));return box;}));}
-function report(r){const box=el("div");box.className="result"+(r.reason==="delivered"?"":" bad");box.append(el("h3",r.query.from+" → "+r.query.to+" · "+r.query.service),el("strong",r.reason.toUpperCase()+" · "+r.why),el("p",r.steps.join(" → ")));for(const e of r.events)box.append(el("p",(e.direction?e.direction+" · ":"")+e.device+" · "+e.action+" · "+e.detail));for(const e of r.telemetry)box.append(el("p",e.collector+" received "+e.device+" · "+e.action));if(r.routeDecisions?.length){box.append(el("h3","Forwarding decisions"));for(const d of r.routeDecisions)box.append(el("p",d.direction+" · "+d.device+" · "+d.type+" "+d.prefix+" via "+d.nextHop+" · "+d.egress));}if(r.returnSteps?.length)box.append(el("h3","Reply · "+r.returnReason),el("p",r.returnSteps.join(" → ")));return box;}
+function report(r){const box=el("div");box.className="result"+(r.reason==="delivered"?"":" bad");box.append(el("h3",(r.stage?r.stage+" · ":"")+r.query.from+" → "+r.query.to+" · "+r.query.service),el("strong",r.reason.toUpperCase()+" · "+r.why),el("p",r.steps.join(" → ")));for(const e of r.events)box.append(el("p",(e.direction?e.direction+" · ":"")+e.device+" · "+e.action+" · "+e.detail));for(const e of r.telemetry)box.append(el("p",e.collector+" received "+e.device+" · "+e.action));if(r.routeDecisions?.length){box.append(el("h3","Forwarding decisions"));for(const d of r.routeDecisions)box.append(el("p",d.direction+" · "+d.device+" · "+d.type+" "+d.prefix+" via "+d.nextHop+" · "+d.egress+(d.metric?" · cost "+d.metric:"")));}if(r.returnSteps?.length)box.append(el("h3","Reply · "+r.returnReason),el("p",r.returnSteps.join(" → ")));return box;}
 function loadCase(c){
  $("from").value=c.from;$("to").value=c.to;$("service").value=c.service;$("want").value=c.want;
  $("marker").checked=c.marker;$("authorized").checked=c.authorized;
@@ -54,10 +59,10 @@ function loadCase(c){
   $("reply").checked=c.reply;
  }
  $("ttl").value=c.ttl??64;
- if(t.version===3)panels.setExpectation(c.expectEvent);
+ if(t.version>=3)panels.setExpectation(c.expectEvent);
 }
 function renderResults(){$("trace").replaceChildren(...(last?[report(last)]:[]));$("cases").replaceChildren(...t.cases.map((c,i)=>{const row=el("div",c.from+(c.sourceInterface?" ("+c.sourceInterface+")":"")+" → "+c.to+(c.targetInterface?" ("+c.targetInterface+")":"")+" · "+c.service+(t.version>=2?(c.reply?" · reply":" · one-way"):"")+" · expected "+c.want+(results?" · "+(results[i].pass?"PASS":"FAIL: "+results[i].reason):""));row.className="case";
- if(t.version===3)row.append(el("span"," · TTL "+c.ttl+(c.marker?" · marker":"")+(c.authorized?" · approved":"")));
+ if(t.version>=3)row.append(el("span"," · TTL "+c.ttl+(c.marker?" · marker":"")+(c.authorized?" · approved":"")));
  if(c.expectEvent){
   const e=c.expectEvent;
   row.append(el("div","Require "+e.action+" at "+e.device+(e.link?" / "+e.link:"")+(results?.[i].eventMatched===false?" · MISSING":"")));
@@ -99,11 +104,11 @@ function renderIP(){
  const ipv4=t.version>=2;
  $("upgrade").hidden=t.version!==2;
  $("jump-ip").hidden=!ipv4;
- $("vlan-caption").textContent=t.version===3?"Initial bridge access VLAN":"VLAN";
- $("suite-help").textContent=t.version===3?"Cold start for each test. Use Load to replay a case in the interactive session.":"Save expected outcomes to test the design after edits.";
- $("model-mode").textContent=t.version===3?"Ethernet v3 · Access and trunk ports, MAC learning, ARP and routed IPv4.":ipv4?"Routed IPv4 project · per-cable-end interfaces, connected/static routes and separate reply checks.":"Abstract project · graph-only forward tracing; use a Routed example or New IPv4 topology to validate addressing and return paths.";
+ $("vlan-caption").textContent=t.version>=3?"Initial bridge access VLAN":"VLAN";
+ $("suite-help").textContent=t.version>=3?"Cold start for each test. Use Load to replay a case in the interactive session.":"Save expected outcomes to test the design after edits.";
+ $("model-mode").textContent=t.version===4?"Resilience v4 · Per-VLAN spanning tree and single-domain link-state routing.":t.version>=3?"Ethernet v3 · Access and trunk ports, MAC learning, ARP and routed IPv4.":ipv4?"Routed IPv4 project · per-cable-end interfaces, connected/static routes and separate reply checks.":"Abstract project · graph-only forward tracing; use a Routed example or New IPv4 topology to validate addressing and return paths.";
  $("ip-config").hidden=$("ip-flow").hidden=!ipv4;$("legacy-vlan").hidden=ipv4;$("device-vlan").disabled=ipv4;
- pick("want",choices(ipv4?["delivered","policy","control","offline","design","address","neighbor","route","return","loop",...(t.version===3?["ttl","refused"]:[])]:["delivered","policy","control","path","offline","design"]));
+ pick("want",choices(ipv4?["delivered","policy","control","offline","design","address","neighbor","route","return","loop",...(t.version>=3?["ttl","refused"]:[])]:["delivered","policy","control","path","offline","design"]));
  if(!ipv4)return;
  pick("ip-device",deviceChoices(t.devices.filter(addressable)));syncPorts();
  pick("route-device",deviceChoices(t.devices.filter(router)));syncRoute();syncFlow();
@@ -123,14 +128,22 @@ $("from").onchange=$("to").onchange=syncFlow;
 form("interface-form",()=>{m.setInterface(t,get("ip-device"),get("ip-link"),{ip:get("ip-address"),prefix:get("ip-prefix"),gateway:$("ip-gateway").disabled?"":get("ip-gateway")});changed("IPv4 interface applied.");});
 form("route-form",()=>{m.addRoute(t,get("route-device"),{network:get("route-network"),prefix:get("route-prefix"),nextHop:get("route-next-hop"),link:get("route-link")});changed("Static route added.");});
 
-const flow=()=>({from:get("from"),to:get("to"),service:get("service"),marker:$("marker").checked,authorized:$("authorized").checked,want:get("want"),...(t.version===3?{ttl:Number(get("ttl")),...panels.expectation()}:{}),...(t.version>=2?{sourceInterface:get("source-interface"),targetInterface:get("target-interface"),reply:$("reply").checked}:{})});
-form("flow-form",()=>{const c=flow();last={...m.run(t,c,panels?.session()),query:c};if(t.version===3)panels.display(last);draw();renderResults();});
+const flow=()=>({from:get("from"),to:get("to"),service:get("service"),marker:$("marker").checked,authorized:$("authorized").checked,want:get("want"),...(t.version>=3?{ttl:Number(get("ttl")),...panels.expectation()}:{}),...(t.version>=2?{sourceInterface:get("source-interface"),targetInterface:get("target-interface"),reply:$("reply").checked}:{})});
+form("flow-form",()=>{resilience?.exit();const c=flow();last={...m.run(t,c,panels?.session()),query:c};if(t.version>=3)panels.display(last);draw();renderResults();});
 $("add-case").onclick=()=>{try{m.addCase(t,flow());changed("Acceptance test saved.");}catch(e){note(e.message);}};
-$("run-cases").onclick=()=>{results=m.acceptance(t);renderResults();note(results.length?"Acceptance suite completed.":"Add at least one expected flow before evaluating.");};
+$("run-cases").onclick=()=>{resilience?.exit();results=m.acceptance(t);renderResults();note(results.length?"Acceptance suite completed.":"Add at least one expected flow before evaluating.");};
 function download(name,payload){const u=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $("save").onclick=()=>download("zeroguard-topology.json",t);
-$("evidence").onclick=()=>{if(results?.length)download("zeroguard-acceptance.json",{model:t.version===3?"ZG synthetic Ethernet v3 · independent cold starts":t.version>=2?"ZG synthetic IPv4 request/reply v2":"ZG synthetic forward flow v1",generatedAt:new Date().toISOString(),topology:m.copy(t),results});};
+$("evidence").onclick=()=>{if(results?.length)download("zeroguard-acceptance.json",{model:t.version===4?"ZG synthetic resilience v4 · steady state":t.version>=3?"ZG synthetic Ethernet v3 · independent cold starts":t.version>=2?"ZG synthetic IPv4 request/reply v2":"ZG synthetic forward flow v1",generatedAt:new Date().toISOString(),topology:m.copy(t),results});};
 $("load").onchange=async e=>{try{const f=e.target.files[0];if(!f||f.size>5*1024*1024)throw Error("Select a JSON project at most 5 MiB.");const project=m.parse(JSON.parse(await f.text()));if(!window.confirm("Replace the workspace with this validated project? Export first to retain it."))return;t=project;changed("Project validated and imported.");if(t.cases.length)loadCase(t.cases[0]);}catch(err){note(err.message);}finally{e.target.value="";}};
+for(const id of ["resilience","resilience-blank","resilience-upgrade"])$(id).onclick=()=>{
+ if(!window.confirm("Replace the current draft? Export first to keep it. Resilience projects use a new forwarding model."))return;
+ try{
+  t=id==="resilience-upgrade"?m.toResilience(t):id==="resilience"?m.resiliencePreset():m.blank("resilience");
+  changed(id==="resilience"?"Run the primary cable drill, then compare it with northA. The first changes the switch tree and the second changes the routed path.":"Configure switch priorities, cable costs and routing under Control plane.");
+  if(t.cases.length)loadCase(t.cases[0]);
+ }catch(e){note(e.message);}
+};
 $("upgrade").onclick=()=>{
  if(t.version!==2||!window.confirm("Replace the routed draft with an Ethernet copy? Export the original first to retain it. Ethernet forwarding and tests can differ."))return;
  try{t=m.toEthernet(t);changed("Upgraded to Ethernet. Review access ports and rerun saved cases.");}catch(e){note(e.message);}
@@ -144,5 +157,5 @@ for(const id of ["ethernet","repair","ethernet-blank"])$(id).onclick=()=>{
 for(const id of ["it","ot","blank","routed-it","routed-ot","routed-blank"])$(id).onclick=()=>{if(!window.confirm("Replace the current workspace? Export first to retain it."))return;t=id==="routed-blank"?m.blank("ipv4"):id.startsWith("routed-")?m.routedPreset(id.slice(7).toUpperCase()):id==="blank"?m.blank():m.preset(id.toUpperCase());$("reply").checked=true;changed("Workspace loaded.");if(t.cases.length)loadCase(t.cases[0]);};
 $("catalog").textContent=Object.entries(m.roles).map(([r,k])=>r+" ("+k+")").join(" · ");
 try{const raw=localStorage.getItem("zg-workspace-v1");if(raw)t=m.parse(JSON.parse(raw));}catch{}
-render();if($("to").options.length>1)$("to").selectedIndex=1;syncFlow();if(t.version===3&&t.cases.length)loadCase(t.cases[0]);
+render();if($("to").options.length>1)$("to").selectedIndex=1;syncFlow();if(t.version>=3&&t.cases.length)loadCase(t.cases[0]);
 })();

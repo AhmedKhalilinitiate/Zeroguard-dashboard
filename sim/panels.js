@@ -3,7 +3,7 @@
 "use strict";
 root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
  const eth=m.eth;
- let session=eth.session(),selected=null,filtered=[],ports=[],trace=null;
+ let session=eth.session(),snapshot=null,selected=null,filtered=[],ports=[],trace=null;
  function table(id,labels,rows) {
   if(!rows.length){$(id).replaceChildren(el("p","No entries."));return;}
   const grid=el("table"),head=grid.createTHead().insertRow(),body=grid.createTBody();
@@ -15,8 +15,10 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
   $(id).replaceChildren(grid);
  }
  function showTables(){
-  const {time,mac,arp}=eth.tables(session);
-  $("clock").textContent="Lab time "+time+" s";
+  const {time,mac,arp}=snapshot||eth.tables(session);
+  $("clock").textContent=(snapshot?"Snapshot ":"Lab time ")+time+" s";
+  $("table-mode").textContent=snapshot?"Drill snapshot · "+trace.stage+" · "+time+" s":"Learned state";
+  $("table-controls").hidden=$("memory-guide").hidden=$("age-result").hidden=!!snapshot;
   $("totals").textContent=mac.length+" MAC · "+arp.length+" ARP";
   table("mac-table",["Bridge","VLAN","MAC","Port","Left"],mac.map(r=>[r.device,r.vlan,r.mac,r.link,r.remaining+" s"]));
   table("arp-table",["Device","Port","IPv4","MAC","Left"],arp.map(r=>[r.device,r.link,r.ip,r.mac,r.remaining+" s"]));
@@ -96,7 +98,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
   switch(get("filter")){
    case "frame":return e.action==="frame";
    case "arp":return e.action.startsWith("arp-")||e.protocol?.startsWith("ARP");
-   case "decision":return ["mac-learn","route","prune","flood","filter","unicast"].includes(e.action);
+   case "decision":return ["stp-block","mac-learn","route","prune","flood","filter","unicast"].includes(e.action);
    case "security":return ["allow","deny","alert","drop","blocked","policy","control","ttl","conflict","loop","design","observed","contained","review"].includes(e.action);
    default:return true;
   }
@@ -183,8 +185,8 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
   return {expectEvent:{action:get("expect-action"),device:get("expect-device"),...(link?{link}:{})}};
  }
  function reset(){
-  session=eth.session();selected=trace=null;filtered=[];
-  const active=project().version===3;
+  session=eth.session();snapshot=selected=trace=null;filtered=[];
+  const active=project().version>=3;
   for(const id of ["inspector","memory","ports","jump-ports","ttl-field","listeners","require"])$(id).hidden=!active;
   $("ttl").disabled=!active;
   $("age-result").textContent=$("clock").textContent="";
@@ -198,8 +200,8 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
    showPorts();showTables();showEvents();
   }
  }
- function display(result){
-  trace=result;
+ function display(result,tables=null){
+  snapshot=tables;trace=result;
   $("filter").value="all";
   showEvents();showTables();
  }
