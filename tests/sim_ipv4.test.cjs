@@ -162,3 +162,6 @@ test("routed UI: load example, trace, modify gateway, edit routes, save acceptan
  for(const blank of ["blank","routed-blank"]){$(blank).click();$("run-cases").click();assert.match($("cases").textContent,/not evaluated/);assert.equal($("evidence").disabled,true);}
  w.close();
 });
+
+// Keep the Ethernet suite on the routed CI entry point.
+require("./sim_ethernet.cjs");

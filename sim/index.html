@@ -1,16 +1,117 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZeroGuard Network Lab | Simulation workspace</title><link rel="stylesheet" href="lab.css"><script defer src="engine.js"></script><script defer src="ui.js"></script></head>
-<body><header><a href="../network-lab.html">← Guided labs</a><span>ZEROGUARD / TRAINING WORKSPACE</span><h1>Network simulation lab</h1><p>Build a topology, inspect a synthetic flow and record an acceptance result. No real traffic, firmware or vendor emulation.</p></header><main>
-<div class="toolbar"><button id="routed-ot">Routed example · OT</button><button id="routed-it">Routed example · IT</button><button id="routed-blank">New IPv4 topology</button><button id="ot">Abstract example · OT</button><button id="it">Abstract example · IT</button><button id="blank">New abstract topology</button><button id="save">Export project</button><label>Import project <input id="load" type="file" accept="application/json,.json"></label><button id="evidence">Export test evidence</button></div>
-<p id="model-mode" class="fine"></p><p id="notice" role="status"></p><div class="grid">
-<aside><section><h2>1 · Devices</h2><form id="device-form"><label>Device ID<input id="device-id" required maxlength="40" pattern="[A-Za-z][A-Za-z0-9_-]{0,39}"></label><label>Label<input id="device-label" maxlength="56"></label><label>Role<select id="role"></select></label><label>Zone<select id="zone"></select></label><label id="legacy-vlan">Access VLAN<input id="device-vlan" type="number" min="1" max="4094" value="10" required></label><button>Add device</button></form><p class="fine">Role families are abstract. A label such as FortiGate or Guardian does not reproduce that vendor's behavior.</p></section>
-<section><h2>2 · Connections</h2><form id="link-form"><label>From<select id="link-from"></select></label><label>To<select id="link-to"></select></label><label>Connection<select id="kind"><option value="data">Data cable</option><option value="mirror">Observation attachment</option><option value="telemetry">Telemetry to collector</option></select></label><label>Media<select id="medium"><option>Copper</option><option>Fiber</option><option>Wireless</option><option>Virtual</option></select></label><label>VLAN<input id="link-vlan" type="number" min="1" max="4094" value="10" required></label><button>Connect</button></form><div id="links"></div></section></aside>
-<div><section><div class="row"><h2>Topology</h2><span id="summary"></span></div><div class="canvas"><svg id="map" viewBox="0 0 960 600" aria-label="Topology diagram. Use device controls below to configure." role="img"></svg></div><p class="fine">Solid: data · dashed: mirror · dotted: telemetry · amber: forward path · cyan: reply-only links. Drag nodes to reposition. Use the device list for keyboard controls.</p><div id="devices" class="devices"></div></section>
-<section id="ip-config" hidden><h2>3 · IPv4 configuration</h2>
-<p class="fine">Configure each data cable end individually. IPv4 link-local addresses are not supported; use fictional unicast lab subnets. Cable VLANs are modeled access segments and can be changed in the Connections list; endpoint default gateways and router static routes require distinct on-link next-hop addresses. Syntax is validated on entry; reachability errors are reported during traces.</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZeroGuard Network Lab | Simulation workspace</title>
+<link rel="stylesheet" href="lab.css?v=3">
+<script defer src="ethernet.js?v=3"></script>
+<script defer src="engine.js?v=3"></script>
+<script defer src="panels.js?v=3"></script>
+<script defer src="ui.js?v=3"></script>
+</head>
+<body>
+<header>
+ <div class="row"><a href="../network-lab.html">← Guided labs</a><span>ZEROGUARD / TRAINING WORKSPACE</span></div>
+ <div class="row"><h1>Network simulation lab</h1><span class="status">● &nbsp; Local simulation only</span></div>
+ <p>Build a fictional network, trace a packet and verify your design. No real traffic, firmware or vendor emulation.</p>
+</header>
+<main>
+ <nav class="toolbar" aria-label="Scenarios">
+  <button class="primary" id="ethernet">Start Ethernet lab</button><button id="repair">Repair a trunk</button>
+  <button id="ethernet-blank">New Ethernet topology</button>
+  <button id="routed-ot">Routed example · OT</button><button id="routed-it">Routed example · IT</button><button id="routed-blank">New IPv4 topology</button>
+  <button id="upgrade" hidden>Upgrade IPv4 to Ethernet</button>
+ </nav>
+ <details class="tools"><summary>Projects, evidence &amp; abstract labs</summary><div class="toolbar"><button id="ot">Abstract example · OT</button><button id="it">Abstract example · IT</button><button id="blank">New abstract topology</button><button id="save">Export project</button><label>Import project <input id="load" type="file" accept="application/json,.json"></label><button id="evidence">Export test evidence</button></div></details>
+ <div class="row model"><p id="model-mode"></p><a href="#scope">Model limits</a></div>
+ <p id="notice" role="status"></p>
+ <div class="workspace">
+  <div class="column">
+   <section id="topology">
+    <div class="row"><h2>Topology</h2><span id="summary"></span><div class="toolbar"><button id="fit">Fit</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button></div></div>
+    <div class="canvas"><svg id="map" viewBox="0 0 960 600" aria-label="Topology diagram. Use the panels below to edit devices and links." role="img"></svg></div>
+    <p class="fine">Solid data · dashed mirror · dotted telemetry · <b class="amber">forward</b> · <b class="cyan">reply only</b> · <b class="mint">selected event</b>. Drag nodes to reposition. Use Fit for an overview or zoom for port labels.</p>
+    <nav class="toolbar jump" aria-label="Configure"><a href="#equipment">Devices</a><a href="#wiring">Connections</a><a id="jump-ports" href="#ports">Switch ports</a><a id="jump-ip" href="#ip-config">IPv4 &amp; routes</a><a href="#security">Security policy</a></nav>
+   </section>
+   <section id="inspector" hidden>
+    <div class="row"><h2>Packet events</h2><span id="event-count"></span></div>
+    <p class="fine" id="trace-hint">Trace a flow to inspect each frame. Select an event to highlight the device or cable above.</p>
+    <div id="event-tools" hidden>
+     <div class="toolbar"><button id="previous">← Previous</button><button id="next">Next →</button>
+      <label>Show<select id="filter"><option value="all">All events</option><option value="frame">Frames</option><option value="arp">ARP</option><option value="decision">Forwarding</option><option value="security">Security &amp; drops</option></select></label>
+      <button id="overview">Full path</button>
+     </div>
+     <div id="packet" role="status"></div>
+     <div class="scroll" id="timeline" tabindex="0" aria-label="Packet event list"></div>
+    </div>
+   </section>
+  </div>
+  <div class="column">
+   <section id="probe">
+    <div class="row"><h2>Trace a flow</h2><span id="clock"></span></div>
+    <form id="flow-form" class="probe"><label>Source<select id="from"></select></label><label>Destination<select id="to"></select></label><div id="ip-flow" hidden><label>Source IPv4 interface<select id="source-interface"></select></label><label>Destination IPv4 interface<select id="target-interface"></select></label><label class="check"><input id="reply" type="checkbox" checked> Verify synthetic reply</label></div><label>Service<select id="service"></select></label><label class="check"><input id="marker" type="checkbox"> Synthetic test marker</label><label class="check"><input id="authorized" type="checkbox"> Synthetic access approved</label><label id="ttl-field" hidden>IPv4 TTL<input type="number" min="1" max="255" id="ttl" value="64" required></label><button id="trace-flow" class="primary">Trace</button><label>Expected outcome<select id="want"><option>delivered</option><option>policy</option><option>control</option><option>path</option><option>offline</option><option>design</option></select></label><button id="add-case" type="button">Save as test</button>
+     <details id="require" hidden><summary>Require a packet event for this test</summary>
+      <label>Required action<select id="expect-action"></select></label>
+      <label>At device<select id="expect-device"></select></label>
+      <label>On cable (optional)<select id="expect-link"></select></label>
+     </details>
+    </form>
+    <div id="trace" aria-live="polite"></div>
+   </section>
+   <section id="suite"><div class="row"><h2>Acceptance tests</h2><button id="run-cases">Run saved tests</button></div>
+    <p id="suite-help" class="fine"></p><div id="cases"></div>
+   </section>
+  </div>
+ </div>
+ <section id="memory" hidden>
+  <div class="row"><h2>Learned state</h2><span id="totals"></span></div>
+  <p class="fine">Each trace advances one second. MAC entries age after 300 s, ARP after 600 s. Project changes and reloads clear local state. Saved tests always start cold.</p>
+  <div class="toolbar">
+   <button id="age-mac">Advance 300 s</button><button id="age-arp">Advance 600 s</button>
+   <button id="clear-mac">Clear MAC</button><button id="clear-arp">Clear ARP</button>
+  </div>
+  <p class="fine" id="age-result" role="status"></p>
+  <div class="split">
+   <div><h3>Switch MAC table</h3><div class="scroll" id="mac-table"></div></div>
+   <div><h3>ARP cache</h3><div class="scroll" id="arp-table"></div></div>
+  </div>
+ </section>
+ <section id="ports" hidden>
+  <div class="row"><h2>Ethernet ports</h2><a href="#topology">Back to trace ↑</a></div>
+  <p class="fine">Edit one end at a time. Only switch pairs support trunks. Leave native VLAN blank to tag every allowed VLAN. The lab blocks mismatched access VLANs, native VLANs or port modes as a safety exercise. Physical switches may forward across a mismatch.</p>
+  <form id="port-form" class="line">
+   <label>Bridge / cable end<select id="port" required></select></label>
+   <label>Mode<select id="port-mode"><option value="access">Access</option><option value="trunk">Trunk</option></select></label>
+   <label id="access-field">Access VLAN<input id="access" type="number" min="1" max="4094" required></label>
+   <label id="secure-field">Allowed source MAC (optional)<input id="secure" placeholder="02:00:00:00:00:01" maxlength="17"></label>
+   <label id="allowed-field">Allowed VLANs<input id="allowed" placeholder="10,20" required></label>
+   <label id="native-field">Native VLAN (optional)<input id="native" type="number" min="1" max="4094"></label>
+   <button id="apply-port">Apply port</button>
+  </form>
+  <p id="port-status" role="status" class="fine"></p>
+  <div class="scroll" id="port-list"></div>
+ </section>
+ <section id="equipment"><h2>Devices</h2><form class="line" id="device-form"><label>Device ID<input id="device-id" required maxlength="40" pattern="[A-Za-z][A-Za-z0-9_-]{0,39}"></label><label>Label<input id="device-label" maxlength="56"></label><label>Role<select id="role"></select></label><label>Zone<select id="zone"></select></label><label id="legacy-vlan">Access VLAN<input id="device-vlan" type="number" min="1" max="4094" value="10" required></label><button>Add device</button></form><p class="fine">Role families are abstract. A label such as FortiGate or Guardian does not reproduce that vendor's behavior.</p><div id="devices" class="devices"></div></section>
+<section id="wiring"><h2>Connections</h2><form class="line" id="link-form"><label>From<select id="link-from"></select></label><label>To<select id="link-to"></select></label><label>Connection<select id="kind"><option value="data">Data cable</option><option value="mirror">Observation attachment</option><option value="telemetry">Telemetry to collector</option></select></label><label>Media<select id="medium"><option>Copper</option><option>Fiber</option><option>Wireless</option><option>Virtual</option></select></label><label><span id="vlan-caption">VLAN</span><input id="link-vlan" type="number" min="1" max="4094" value="10" required></label><button>Connect</button></form><div id="links"></div></section>
+ <section id="ip-config" hidden><h2>IPv4 configuration</h2>
+<p class="fine">Configure each data cable end individually. IPv4 link-local addresses are not supported; use fictional unicast lab subnets. In routed v2, edit the cable VLAN in Connections. In Ethernet v3, configure each bridge port separately. Endpoint default gateways and router static routes require distinct on-link next-hop addresses. Syntax is validated on entry; reachability errors are reported during traces.</p>
 <h3>Endpoint and routing interfaces</h3><form id="interface-form" class="line">
 <label>Device<select id="ip-device"></select></label><label>Data cable end<select id="ip-link"></select></label><label>IPv4 address<input id="ip-address" placeholder="10.10.10.20" required inputmode="decimal"></label><label>Prefix length<input id="ip-prefix" type="number" min="1" max="30" value="24" required></label><label>Endpoint default gateway<input id="ip-gateway" placeholder="10.10.10.1 (optional)" inputmode="decimal"></label><button>Apply interface</button></form><div id="ip-interfaces"></div>
 <h3>Static routes</h3><form id="route-form" class="line"><label>Router / gateway<select id="route-device"></select></label><label>Destination network<input id="route-network" placeholder="0.0.0.0" required inputmode="decimal"></label><label>Prefix length<input id="route-prefix" type="number" min="0" max="32" value="24" required></label><label>Next-hop IP<input id="route-next-hop" placeholder="10.10.20.254" required inputmode="decimal"></label><label>Outbound interface<select id="route-link"></select></label><button>Add static route</button></form><div id="route-list"></div>
 <p class="fine">Connected routes are derived from interface subnets. Longest prefix wins, then connected preference for an equal prefix; equally specific alternatives are intentionally diagnosed instead of simulating ECMP. Routes remain configured when a cable goes down, so the trace reports failed neighbor delivery instead of simulating route withdrawal/failover.</p></section>
-<section><h2>Security policy</h2><form id="policy-form" class="line"><label>Device<select id="policy-device"></select></label><label>Source endpoint zone<select id="rule-from"></select></label><label>Destination endpoint zone<select id="rule-to"></select></label><label>Service<select id="rule-service"></select></label><label>Action<select id="rule-action"><option>allow</option><option>deny</option></select></label><button>Append rule</button></form><div id="rules"></div><p class="fine">First matching rule wins. Routed security gateways default deny; ordinary routers do not enforce filtering. Rules match endpoint zones, not individual firewall-interface zones. The separate design gate flags cross-endpoint-zone flows without any modeled policy gateway; it does not validate every conduit.</p></section>
-<section><h2>Flow and acceptance evidence</h2><form id="flow-form" class="line"><label>Source<select id="from"></select></label><label>Destination<select id="to"></select></label><div id="ip-flow" hidden><label>Source IPv4 interface<select id="source-interface"></select></label><label>Destination IPv4 interface<select id="target-interface"></select></label><label><input id="reply" type="checkbox" checked> Verify synthetic reply</label></div><label>Service<select id="service"></select></label><label><input id="marker" type="checkbox"> Synthetic test marker</label><label><input id="authorized" type="checkbox"> Synthetic access approved</label><button>Trace</button><label>Expected outcome<select id="want"><option>delivered</option><option>policy</option><option>control</option><option>path</option><option>offline</option><option>design</option></select></label><button id="add-case" type="button">Save as test</button></form><div id="trace" aria-live="polite"></div><button id="run-cases">Run saved tests</button><div id="cases"></div></section>
-<section><h2>Scope and standards evidence</h2><p>Evidence is limited to modeled flows, configurations and test outcomes, never a compliance score. Use <a href="../standards-coverage.html">Standards Coverage</a> for broader assessment. See <a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">NIST SP 800-82 Rev. 3</a> and <a href="https://www.nist.gov/cyberframework">NIST CSF</a>.</p><p>Routed mode models IPv4 interface addresses, connected and static routes, on-link neighbor checks and synthetic request/reply state. Abstract mode (version 1 projects) models graph-based forward paths only. Not modeled: real frames, ARP/MAC learning, STP, dynamic routing protocols, TCP handshake/sequence state, actual DNS or DHCP exchanges, protocol payloads, latency, packet captures, vendor CLI, firmware behavior, license-dependent features and enterprise scale. Media and role names are educational abstractions. Use a licensed isolated emulator or an approved physical lab for deployment assurance.</p><p>Routing references: <a href="https://www.rfc-editor.org/rfc/rfc1122">RFC 1122</a>, <a href="https://www.rfc-editor.org/rfc/rfc1812">RFC 1812</a>. Firewall principles: <a href="https://csrc.nist.gov/pubs/sp/800/41/r1/final">NIST SP 800-41 Rev. 1</a>.</p><p id="catalog"></p></section></div></div></main></body></html>
+<section id="listeners" hidden>
+ <div class="row"><h2>TCP listeners</h2><a href="#topology">Back to trace ↑</a></div>
+ <p class="fine">Select an endpoint and check the services that should accept a synthetic connection. Closed ports return RST-ACK when a reply is requested and routing and policy allow it. No application process runs.</p>
+ <form id="listener-form" class="line"><label>Endpoint<select id="listener-device" required></select></label>
+ <div class="toolbar" id="service-list"></div><button>Apply listeners</button></form>
+ <p id="listener-status" class="fine" role="status"></p>
+ </section>
+ <section id="security"><h2>Security policy</h2><form id="policy-form" class="line"><label>Device<select id="policy-device"></select></label><label>Source endpoint zone<select id="rule-from"></select></label><label>Destination endpoint zone<select id="rule-to"></select></label><label>Service<select id="rule-service"></select></label><label>Action<select id="rule-action"><option>allow</option><option>deny</option></select></label><button>Append rule</button></form><div id="rules"></div><p class="fine">First matching rule wins. Routed security gateways default deny; ordinary routers do not enforce filtering. Rules match endpoint zones, not individual firewall-interface zones. The separate design gate flags cross-endpoint-zone flows without any modeled policy gateway; it does not validate every conduit.</p></section>
+
+ <section id="scope"><h2>Scope and standards evidence</h2>
+ <p>This is a fictional training model. Acceptance results describe these exercises only. Use <a href="../standards-coverage.html">Standards Coverage</a> for broader assessment. No result certifies compliance.</p>
+ <p>Abstract projects use a forward-only graph. Routed IPv4 adds connected and static routes, cable VLANs and request/reply checks. Ethernet adds bridge ports, deterministic frame events, ARP, MAC learning, ICMP echo and simplified TCP setup for HTTPS, SSH, RDP, OPC UA, Modbus TCP and MQTT. TCP listeners default to open and can be closed per endpoint. Other services are labels.</p>
+ <p>Limits include no STP, LAG, dynamic routing, IPv6, TCP retransmission or teardown, real DNS or DHCP messages, service payloads, timing, packet capture, vendor CLI or appliance firmware. Use fictional data and independently validate any proposed deployment in an approved lab.</p>
+ <p><a href="https://1.ieee802.org/maintenance/p802-1q-rev/">IEEE 802.1Q</a> · <a href="https://www.rfc-editor.org/info/rfc826/">ARP</a> · <a href="https://www.rfc-editor.org/rfc/rfc1122">Host requirements</a> · <a href="https://www.rfc-editor.org/rfc/rfc1812">Routers</a> · <a href="https://www.rfc-editor.org/rfc/rfc9293">TCP</a> · <a href="https://csrc.nist.gov/pubs/sp/800/41/r1/final">Firewall policy</a> · <a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT security</a> · <a href="https://www.nist.gov/cyberframework">NIST CSF</a></p>
+ <details><summary>Device roles</summary><p id="catalog"></p></details></section>
+</main></body></html>
