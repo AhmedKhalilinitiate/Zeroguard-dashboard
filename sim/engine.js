@@ -1,6 +1,7 @@
 /* ZeroGuard Network Lab — deterministic, local-only educational simulation. */
 (function(root){
 "use strict";
+const eth=typeof module==="object"&&module.exports?require("./ethernet.js"):root.ZGEthernet;
 const roles={
  workstation:"endpoint",server:"endpoint",hmi:"endpoint",plc:"endpoint",rtu:"endpoint",historian:"endpoint",iot:"endpoint",cloud:"endpoint",ai:"endpoint",dns:"endpoint",dhcp:"endpoint",directory:"endpoint",ntp:"endpoint",backup:"endpoint",
  switch:"l2",wireless:"l2",router:"l3",firewall:"policy",ngfw:"policy",ips:"inline",waf:"web",proxy:"proxy",vpn:"access",ztna:"access",nac:"access",diode:"diode",dlp:"dlp",gateway:"policy",
@@ -14,14 +15,18 @@ function flag(value,fallback,name){if(value===undefined)return fallback;if(typeo
 const isEndpoint=d=>roles[d.role]==="endpoint"||roles[d.role]==="console";
 const isObserver=d=>["sensor","hostcontrol"].includes(roles[d.role]);
 const idOK=id=>typeof id==="string"&&/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(id);
-const blank=(model="abstract")=>({version:model==="ipv4"?2:1,devices:[],links:[],cases:[]});
+const blank=(model="abstract")=>({version:model==="ethernet"?3:model==="ipv4"?2:1,devices:[],links:[],cases:[]});
 function addDevice(t,d){
- if(!idOK(d.id)||t.devices.some(x=>x.id===d.id)||!Object.hasOwn(roles,d.role)||!zones.includes(d.zone))invalid("Invalid or duplicate device.");
+ if(!idOK(d.id)||t.devices.some(x=>x.id===d.id)||typeof d.role!=="string"||!Object.hasOwn(roles,d.role)||!zones.includes(d.zone))invalid("Invalid or duplicate device.");
  if(t.devices.length>=100)invalid("Lab supports up to 100 devices.");
  const a={id:d.id,label:String(d.label||d.id).slice(0,56),role:d.role,zone:d.zone,vlan:Number(d.vlan??10),online:flag(d.online,true,"online"),mode:d.mode===undefined?"observe":d.mode,rules:[],x:Number(d.x??100),y:Number(d.y??100)};
  if(!Number.isInteger(a.vlan)||a.vlan<1||a.vlan>4094||!["observe","prevent"].includes(a.mode)||!Number.isFinite(a.x)||!Number.isFinite(a.y))invalid("Invalid settings.");
  if(d.rules!==undefined){if(!Array.isArray(d.rules)||d.rules.length>50)invalid("Invalid rules.");a.rules=d.rules.map(r=>validateRule(r));}
- if(t.version===2){a.interfaces=[];a.routes=[];}
+ if(routedMode(t)){a.interfaces=[];a.routes=[];}
+ if(d.closedServices!==undefined){
+  if(t.version!==3||!isEndpoint(a))invalid("TCP listeners require Ethernet endpoints.");
+  a.closedServices=closedList(d.closedServices);
+ }else if(t.version===3&&isEndpoint(a))a.closedServices=[];
  t.devices.push(a);return a;
 }
 function validateRule(r){
@@ -39,13 +44,24 @@ function addLink(t,l){
  if(kind==="telemetry"&&roles[b.role]!=="console")invalid("Telemetry destination must be a console.");
  if(kind==="data"&&(a.role==="wireless"||b.role==="wireless")&&medium!=="Wireless"&&medium!=="Copper")invalid("Access point supports wireless clients or copper uplink in this model.");
  if(t.links.some(x=>x.kind===kind&&((x.a===a.id&&x.b===b.id)||(x.a===b.id&&x.b===a.id))))invalid("Duplicate connection.");
- t.links.push({id:l.id,a:a.id,b:b.id,kind,medium,vlan,up:flag(l.up,true,"up")});
+ const link={id:l.id,a:a.id,b:b.id,kind,medium,vlan,up:flag(l.up,true,"up")};
+ if(t.version===3&&kind==="data"){
+  if(l.vlan!==undefined&&!Number.isInteger(l.vlan))invalid("Use a numeric VLAN ID.");
+  eth.configure(t,link,l.ports,isAddressable,vlan);
+  delete link.vlan;
+ }
+ t.links.push(link);
 }
 function parse(raw){
- if(!raw||![1,2].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
- const t=blank(raw.version===2?"ipv4":"abstract");
- raw.devices.forEach(d=>addDevice(t,d));raw.links.forEach(l=>addLink(t,l));
- if(raw.version===2){
+ if(!raw||![1,2,3].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
+ const t=blank(raw.version===3?"ethernet":raw.version===2?"ipv4":"abstract");
+ raw.devices.forEach(d=>addDevice(t,d));raw.links.forEach(l=>{
+  if(t.version===3&&l.kind==="data"&&(!l.ports||l.vlan!==undefined))invalid("Ethernet cables require explicit ports, with no cable VLAN.");
+  if(t.version===3&&!["data","mirror","telemetry"].includes(l.kind))invalid("Choose an Ethernet connection type.");
+  if(l.ports!==undefined&&(t.version!==3||l.kind!=="data"))invalid("Port configuration requires Ethernet data links.");
+  addLink(t,l);
+ });
+ if(routedMode(t)){
   for(const d of raw.devices){
    if(!Array.isArray(d.interfaces)||!Array.isArray(d.routes)||d.interfaces.length>200||d.routes.length>100)invalid("Invalid interface or route arrays.");
    const seen=new Set();
@@ -60,14 +76,23 @@ function parse(raw){
 }
 function addCase(t,c){
  const source=t.devices.find(d=>d.id===c?.from&&isEndpoint(d)),target=t.devices.find(d=>d.id===c?.to&&isEndpoint(d));
- const reasons=t.version===2?["delivered","policy","offline","control","design","address","neighbor","route","return","loop"]:["delivered","policy","offline","path","control","design"];
+ const reasons=routedMode(t)?["delivered","policy","offline","control","design","address","neighbor","route","return","loop"]:["delivered","policy","offline","path","control","design"];
+ if(t.version===3)reasons.push("ttl","refused");
  if(!c||!source||!target||source===target||!services.includes(c.service)||!reasons.includes(c.want)||t.cases.length>=100)invalid("Invalid test case.");
  const result={from:c.from,to:c.to,service:c.service,want:c.want,marker:flag(c.marker,false,"marker"),authorized:flag(c.authorized,false,"authorized")};
  flag(c.reply,true,"reply");
- if(t.version===2){
+ if(routedMode(t)){
   result.sourceInterface=c.sourceInterface===undefined?"":c.sourceInterface;result.targetInterface=c.targetInterface===undefined?"":c.targetInterface;result.reply=flag(c.reply,true,"reply");
   if(typeof result.sourceInterface!=="string"||typeof result.targetInterface!=="string")invalid("Interface selection must be a cable ID.");
   if(result.sourceInterface&&!source.interfaces.some(i=>i.link===result.sourceInterface)||result.targetInterface&&!target.interfaces.some(i=>i.link===result.targetInterface))invalid("Saved test selects an interface not configured on its endpoint.");
+ }
+ if(t.version===3)result.ttl=ttlValue(c.ttl);
+ if(c.expectEvent!==undefined){
+  const e=c.expectEvent;
+  if(t.version!==3||!e||!actions.includes(e.action)||!t.devices.some(d=>d.id===e.device)||
+     Object.keys(e).some(k=>!["action","device","link"].includes(k))||
+     (e.link!==undefined&&!attached(dataCable(t,e.link),e.device)))invalid("Select a valid event, device and optional attached cable.");
+  result.expectEvent={...e};
  }
  t.cases.push(result);
 }
@@ -130,13 +155,24 @@ function withTelemetry(t,result){
  }
  return {...result,telemetry:delivered};
 }
-function run(t,c){
+function run(t,c,session){
  if(!c||["marker","authorized","reply"].some(key=>c[key]!==undefined&&typeof c[key]!=="boolean")){
   const why="Flow flags must be boolean when supplied.";return {reason:"invalid",why,path:[],traversedLinks:[],steps:[why],events:[],telemetry:[]};
  }
- return withTelemetry(t,t.version===2?traceIPv4(t,c):trace(t,c));
+ if(t.version!==3)return withTelemetry(t,routedMode(t)?traceIPv4(t,c):trace(t,c));
+ ttlValue(c.ttl);
+ const lan=eth.simulation(t,new Map(t.devices.map(d=>[d.id,d])),session);
+ const result=traceIPv4(t,c,lan);
+ return withTelemetry(t,{...result,...lan.result()});
 }
-function acceptance(t){return t.cases.map(c=>{const result=run(t,c);return {...c,...result,pass:result.reason===c.want};});}
+function acceptance(t){
+ return t.cases.map(c=>{
+  const result=run(t,c),expected=c.expectEvent;
+  const eventMatched=!expected||result.packets.some(p=>p.device===expected.device&&p.action===expected.action&&
+    (expected.link===undefined||expected.link===p.link));
+  return {...c,...result,...(expected?{eventMatched}:{}),pass:result.reason===c.want&&eventMatched};
+ });
+}
 function preset(track="OT"){
  const t=blank(),ot=track==="OT",a=ot?"hmi":"workstation",b=ot?"historian":"server",z=ot?"OT":"IT";
  const device=(id,role,zone,vlan,x,y)=>addDevice(t,{id,role,zone,vlan,x,y});
@@ -157,7 +193,7 @@ function preset(track="OT"){
 const isRouter=d=>["l3","policy"].includes(roles[d.role]);
 const isAddressable=d=>isEndpoint(d)||isRouter(d);
 const isTransparent=d=>!isAddressable(d)&&!isObserver(d);
-const routedMode=t=>t.version===2;
+const routedMode=t=>t.version===2||t.version===3;
 function ipNumber(ip){
  if(typeof ip!=="string"||! /^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(ip))invalid("Use a dotted-decimal IPv4 address.");
  const bytes=ip.split(".").map(Number);if(bytes.some(x=>x>255))invalid("IPv4 octets must be 0–255.");
@@ -169,6 +205,7 @@ function net(ip,prefix){return (ip&mask(prefix))>>>0;}
 function onLink(x,y,prefix){return net(x,prefix)===net(y,prefix);}
 function prefixValue(value,min=0,max=32){
  if(typeof value==="string"&& !/^\d{1,2}$/.test(value))invalid("Enter a numeric prefix length.");
+ if(!["number","string"].includes(typeof value))invalid("Invalid IPv4 prefix length.");
  const p=Number(value);
  if(value===null||value===undefined||typeof value==="boolean"||!Number.isInteger(p)||p<min||p>max)invalid("Invalid IPv4 prefix length.");
  return p;
@@ -189,6 +226,7 @@ function distinctOnLinkNeighbor(iface,ip){
  return target!==local&&target!==network&&target!==broadcast&&onLink(local,target,iface.prefix);
 }
 function setLinkVlan(t,id,value){
+ if(t.version===3)invalid("Configure individual Ethernet ports.");
  const l=t.links.find(x=>x.id===id),vlan=Number(value);
  if(!l||l.kind!=="data"||typeof value==="boolean"||value===null||value===""||typeof value==="string"&&!/^\d+$/.test(value)||!Number.isInteger(vlan)||vlan<1||vlan>4094)invalid("Choose a data cable and VLAN 1–4094.");
  l.vlan=vlan;return l;
@@ -231,11 +269,12 @@ function removeInterface(t,id,link){
 function removeLink(t,id){
  if(routedMode(t))for(const d of t.devices)removeInterface(t,d.id,id);
  t.links=t.links.filter(l=>l.id!==id);
+ t.cases=t.cases.filter(c=>c.expectEvent?.link!==id);
 }
 function removeDevice(t,id){
  for(const l of [...t.links])if(l.a===id||l.b===id)removeLink(t,l.id);
  t.devices=t.devices.filter(d=>d.id!==id);
- t.cases=t.cases.filter(c=>c.from!==id&&c.to!==id);
+ t.cases=t.cases.filter(c=>c.from!==id&&c.to!==id&&c.expectEvent?.device!==id);
 }
 // Neighbor search is on ONE modeled access VLAN and stops at every L3
 // boundary. Transparent appliances relay; endpoints/routers never bridge.
@@ -291,7 +330,7 @@ function selectRoute(t,d,dest){
  if(!iface)return {error:d.label+": chosen route has no configured interface."};
  return {route:best,iface};
 }
-function traceIPv4(t,c){
+function traceIPv4(t,c,lan){
  const by=new Map(t.devices.map(d=>[d.id,d])),src=by.get(c.from),dst=by.get(c.to),events=[],routeDecisions=[];
  const empty=()=>({path:[],traversedLinks:[],steps:[],why:"",reason:"invalid",boundaries:0});
  const reject=(why,reason="invalid")=>({reason,why,path:[],traversedLinks:[],steps:[why],events,routeDecisions,returnPath:[],returnLinks:[],returnSteps:[],returnReason:null,symmetric:null});
@@ -301,13 +340,32 @@ function traceIPv4(t,c){
  if(!s||!d)return reject("Configure an IPv4 interface on both endpoints; choose an interface explicitly on multi-interface endpoints.","address");
  if(s.ip===d.ip)return reject("Source and destination have the same IPv4 address.","address");
  const states=new Set(),marker=c.marker===true;
+ const tcp=lan&&tcpPorts[c.service];
+ const refused=tcp&&dst.closedServices.includes(c.service);
+ const confirmed=new Set();
+ function segment(direction){
+  if(!lan)return {};
+  const seq=lan.sequence,reply=direction==="reply";
+  const common={sourceIP:reply?d.ip:s.ip,destinationIP:reply?s.ip:d.ip,service:c.service};
+  if(c.service==="ICMP")return {...common,transport:"ICMP",type:reply?0:8,code:0,identifier:1,sequence:seq};
+  if(!tcp)return {...common,transport:"service label"};
+  const port=49152+(seq%16384),client=seq*100,server=seq*100+50;
+  const fields=reply?(refused?{flags:"RST-ACK",sequence:0,ack:client+1}:{flags:"SYN-ACK",sequence:server,ack:client+1}):
+    direction==="ack"?{flags:"ACK",sequence:client+1,ack:server+1}:{flags:"SYN",sequence:client,ack:null};
+  return {...common,transport:"TCP",sourcePort:reply?tcp:port,destinationPort:reply?port:tcp,...fields};
+ }
  function walk(origin,target,startIface,destIface,direction){
   const res=empty(),visits=new Set(),from=origin.zone,to=target.zone,isReply=direction==="reply";
   let current=origin,inbound=null,iface=startIface;
-  const event=(device,action,detail)=>events.push({device,action,detail,direction});
-  const finish=(reason,why)=>{res.reason=reason;res.why=why;res.steps.push(why);return res;};
+  const packet=segment(direction);
+  let ttl=c.ttl??64;
+  const event=(device,action,detail)=>{
+   events.push({device,action,detail,direction});
+   lan?.log(action,device,detail,{direction});
+  };
+  const finish=(reason,why)=>{lan?.log(reason, res.path.at(-1)||origin.id,why,{direction});res.reason=reason;res.why=why;res.steps.push(why);return res;};
   const observe=(dev)=>{
-   if(!marker||isReply)return null;
+   if(!marker||direction!=="forward")return null;
    for(const l of t.links.filter(l=>l.kind==="mirror"&&l.a===dev.id&&l.up===true)){
     const sensor=by.get(l.b);
     if(sensor?.online!==true)continue;
@@ -320,9 +378,13 @@ function traceIPv4(t,c){
    const kind=roles[dev.role];
    if(kind==="policy"){
     const key=dev.id+"|"+incoming.id+"|"+outgoing.id;
-    if(isReply){
+    if(direction==="ack"){
+     if(!states.has(key))return {reason:"policy",why:dev.label+": no SYN state for ACK."};
+     event(dev.id,"allow","ACK matches forward-session state");res.boundaries++;
+    }else if(isReply){
      const reverse=dev.id+"|"+outgoing.id+"|"+incoming.id;
      if(!states.has(reverse)){event(dev.id,"deny","No matching forward-session state for this interface pair.");return {reason:"policy",why:dev.label+": reply lacks matching state on reversed interfaces."};}
+     confirmed.add(reverse);
      event(dev.id,"allow","Synthetic matching return-session state");res.boundaries++;
     }else{
      const rule=dev.rules.find(r=>(r.from==="any"||r.from===from)&&(r.to==="any"||r.to===to)&&(r.service==="any"||r.service===c.service));
@@ -336,7 +398,7 @@ function traceIPv4(t,c){
     return {reason:"control",why:dev.label+": one-way direction disallowed."};
    if(kind==="access"&&c.authorized!==true)return {reason:"control",why:dev.label+": synthetic session authorization absent."};
    if(["web","proxy"].includes(kind)&&c.service!=="HTTPS")return {reason:"control",why:dev.label+": modeled web appliance supports HTTPS flows only."};
-   if(marker&&!isReply&&["inline","web","dlp","policy"].includes(kind)){
+   if(marker&&direction==="forward"&&["inline","web","dlp","policy"].includes(kind)){
     event(dev.id,dev.mode==="prevent"?"blocked":"observed","Synthetic safety marker");
     if(dev.mode==="prevent")return {reason:"control",why:dev.label+": synthetic marker blocked."};
    }
@@ -355,6 +417,8 @@ function traceIPv4(t,c){
    }else{
     if(visits.has(current.id))return finish("loop",current.label+": forwarding loop detected.");
     visits.add(current.id);
+    if(lan&&--ttl===0)return finish("ttl",current.label+": IPv4 TTL expired before forwarding.");
+
     const selected=selectRoute(t,current,destIface.ip);
     if(selected.error)return finish("route",selected.error);
     ({route,iface}=selected);
@@ -367,20 +431,24 @@ function traceIPv4(t,c){
    if(current===origin){routeDecisions.push({direction,device:current.id,ingress:null,egress:iface.link,prefix:route.network+"/"+route.prefix,type:route.type,nextHop:route.nextHop});res.steps.push(origin.label+" selects "+route.type+" neighbor "+route.nextHop);}
    if(!distinctOnLinkNeighbor(iface,route.nextHop))
     return finish("route",current.label+": next hop "+route.nextHop+" is not a usable, distinct on-link neighbor of "+iface.ip+"/"+iface.prefix+".");
-   const found=neighbor(t,by,current,iface,route.nextHop);
+   lan?.log("route",current.id,route.type+" via "+route.nextHop,{direction,link:iface.link,ttl,...packet});
+   const found=lan?lan.resolve(current,iface,route.nextHop,direction,{...packet,ttl},apply):neighbor(t,by,current,iface,route.nextHop);
    if(found.reason)return finish(found.reason,found.why);
    const {match}=found;
    for(let i=0;i<match.nodes.length;i++){
     const node=by.get(match.nodes[i]),inCable=dataCable(t,match.links[i]),outCable=i+1<match.links.length?dataCable(t,match.links[i+1]):null;
     res.path.push(node.id);res.traversedLinks.push(inCable.id);
-    res.steps.push(node.label+" · VLAN "+inCable.vlan+(node===match.d?" · "+match.iface.ip:""));
-    if(isTransparent(node)){
+    const vlan=lan?match.vlans[i]:inCable.vlan;
+    res.steps.push(node.label+(vlan?" · VLAN "+vlan:" · untagged")+(node===match.d?" · "+match.iface.ip:""));
+    if(!lan&&isTransparent(node)){
      const denied=apply(node,inCable,outCable);if(denied)return finish(denied.reason,denied.why);
     }
     const blocked=observe(node);if(blocked)return finish("control",blocked);
    }
    inbound=match.ingress;current=match.d;
    if(current===target&&match.iface.link===destIface.link){
+    if(lan&&isReply&&confirmed.size!==states.size)
+     return finish("design","Reply missed a forward firewall. Symmetric inspection was not verified.");
     if(from!==to&&!res.boundaries)return finish("design","Cross-zone "+direction+" lacks a modeled policy boundary; design evidence only.");
     return finish("delivered",isReply?"Synthetic reply reached its original IPv4 interface.":"Synthetic forward flow reached the selected IPv4 interface.");
    }
@@ -389,7 +457,7 @@ function traceIPv4(t,c){
   return finish("loop","Modeled IPv4 hop limit reached.");
  }
  const f=walk(src,dst,s,d,"forward");
- let reply=null,why=f.why,reason=f.reason,symmetric=null;
+ let reply=null,ack=null,why=f.why,reason=f.reason,symmetric=null;
  if(f.reason==="delivered"&&c.reply!==false){
   reply=walk(dst,src,d,s,"reply");
   if(reply.reason!=="delivered"){reason="return";why="Forward delivered; reply failed ("+reply.reason+"): "+reply.why;}
@@ -398,7 +466,20 @@ function traceIPv4(t,c){
    why="Synthetic IPv4 request and reply delivered ("+(symmetric?"symmetric":"asymmetric")+" paths); no real packets or transport handshake.";
   }
  }else if(f.reason==="delivered")why="Synthetic one-way IPv4 delivery; reply not requested or verified.";
- return {reason,why,path:f.path,traversedLinks:f.traversedLinks,steps:f.steps,events,routeDecisions,returnPath:reply?.path||[],returnLinks:reply?.traversedLinks||[],returnSteps:reply?.steps||[],returnReason:reply?.reason||null,symmetric};
+ if(lan&&reason==="delivered"){
+  if(refused&&reply){
+   why=dst.label+" refused TCP port "+tcp+". RST-ACK reached the initiator.";
+   reason="refused";
+   lan.log("refused",dst.id,why,{direction:"reply"});
+  }else if(tcp&&reply){
+   ack=walk(src,dst,s,d,"ack");
+   if(ack.reason!=="delivered"){reason=ack.reason;why="TCP final ACK failed. "+ack.why;}
+   else why="Synthetic TCP handshake completed · SYN → SYN-ACK → ACK. No application data.";
+  }else if(tcp)why="Only SYN delivered. No TCP connection verified.";
+  else if(c.service==="ICMP")why=reply?"ICMP echo request and matching echo reply delivered.":"Echo request delivered. No echo reply verified.";
+  else why=reply?"Synthetic service request and reply delivered. Service label only.":"Synthetic one-way delivery. Service label only.";
+ }
+ return {reason,why,...(lan?{ackPath:ack?.path||[],ackLinks:ack?.traversedLinks||[],ackReason:ack?.reason||null}:{}),path:f.path,traversedLinks:f.traversedLinks,steps:f.steps,events,routeDecisions,returnPath:reply?.path||[],returnLinks:reply?.traversedLinks||[],returnSteps:reply?.steps||[],returnReason:reply?.reason||null,symmetric};
 }
 function routedPreset(track="OT"){
  const t=preset(track);t.version=2;for(const d of t.devices){d.interfaces=[];d.routes=[];}
@@ -418,6 +499,84 @@ function routedPreset(track="OT"){
  return t;
 }
 
-const api={roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
+function setPort(t,id,link,input){
+ const l=dataCable(t,link);
+ if(t.version!==3||!attached(l,id))invalid("Choose an Ethernet data port.");
+ const side=l.a===id?"a":"b";
+ eth.configure(t,l,{...l.ports,[side]:input},isAddressable);
+}
+function toEthernet(raw){
+ if(raw.version!==2)invalid("Choose a routed IPv4 project to upgrade.");
+ const t=parse(raw);
+ t.version=3;
+ for(const d of t.devices)if(isEndpoint(d))d.closedServices=[];
+ // Build ports on a copy. Do not mutate the original IPv4 project.
+ const links=t.links;
+ t.links=[];
+ for(const link of links)addLink(t,link);
+ const cases=t.cases;
+ t.cases=[];
+ for(const c of cases)addCase(t,c);
+ return t;
+}
+function ttlValue(value=64){
+ if(!Number.isInteger(value)||value<1||value>255)invalid("Use an integer IPv4 TTL of 1–255.");
+ return value;
+}
+const tcpPorts=Object.freeze({"HTTPS":443,"SSH":22,"RDP":3389,"Modbus TCP":502,"OPC UA":4840,"MQTT":1883});
+const actions=["allow","deny","blocked","contained","observed","alert","review","prune","drop","arp-failed","arp-reply","conflict","unicast","flood","refused","ttl","delivered"];
+function closedList(list){
+ if(!Array.isArray(list)||new Set(list).size!==list.length||list.some(s=>typeof s!=="string"||!Object.hasOwn(tcpPorts,s)))invalid("Choose distinct modeled TCP services.");
+ return [...list];
+}
+function setClosedServices(t,id,list){
+ const d=t.devices.find(x=>x.id===id);
+ if(t.version!==3||!d||!isEndpoint(d))invalid("Choose an Ethernet endpoint.");
+ d.closedServices=closedList(list);
+}
+function ethernetPreset(repair=false){
+ const t=blank("ethernet");
+ function dev(id,role,zone,x,y,label){return addDevice(t,{id,role,zone,x,y,label});}
+ dev("hmi","hmi","OT",100,90,"Operator HMI");
+ dev("west","switch","OT",315,180,"West switch");
+ dev("east","switch","OT",635,180,"East switch");
+ dev("plc","plc","OT",850,90,"Line PLC");
+ dev("visitor","workstation","IT",100,285,"Visitor laptop");
+ dev("desk","server","IT",850,285,"IT server");
+ const fw=dev("edge","ngfw","Management",315,430,"OT firewall");
+ dev("history","historian","DMZ",635,430,"Historian");
+ dev("sensor","ndr","Management",315,550,"OT monitor");
+ dev("collector","siem","Management",635,550,"Event console");
+ const link=(id,a,b,vlan=10,kind="data")=>addLink(t,{id,a,b,vlan,kind,medium:kind==="data"?"Copper":"Virtual"});
+ link("w1","hmi","west");link("w2","visitor","west",20);
+ link("uplink","west","east");link("e1","east","plc");link("e2","east","desk",20);
+ link("inside","west","edge");link("outside","edge","history",30);
+ link("span","west","sensor",10,"mirror");link("log","sensor","collector",10,"telemetry");
+ const trunk={mode:"trunk",native:null,allowed:[10,20]};
+ setPort(t,"west","uplink",trunk);
+ setPort(t,"east","uplink",repair?{...trunk,allowed:[20]}:trunk);
+ setPort(t,"west","w1",{mode:"access",vlan:10,secureMac:eth.mac("hmi","w1")});
+ const ip=(id,link,ip,gateway="")=>setInterface(t,id,link,{ip,prefix:24,gateway});
+ ip("hmi","w1","10.10.10.10","10.10.10.1");ip("plc","e1","10.10.10.11","10.10.10.1");
+ // Overlapping lab subnets intentionally expose accidental bridging.
+ ip("visitor","w2","10.10.10.21");ip("desk","e2","10.10.10.22");
+ ip("edge","inside","10.10.10.1");ip("edge","outside","10.10.30.1");
+ ip("history","outside","10.10.30.10","10.10.30.1");
+ fw.rules.push(validateRule({from:"OT",to:"DMZ",service:"HTTPS",action:"allow"}));
+ fw.mode="prevent";
+ const check=(from,to,service,want,extra={})=>addCase(t,{from,to,service,want,...extra});
+ check("hmi","plc","ICMP","delivered");
+ check("visitor","desk","ICMP","delivered");
+ check("visitor","plc","ICMP","neighbor",{expectEvent:{action:"prune",device:"east",link:"e1"}});
+ check("hmi","history","HTTPS","delivered");
+ check("plc","history","SSH","policy",{expectEvent:{action:"deny",device:"edge"}});
+ check("hmi","history","HTTPS","control",{marker:true,expectEvent:{action:"blocked",device:"edge"}});
+ check("hmi","history","HTTPS","ttl",{ttl:1,expectEvent:{action:"ttl",device:"edge"}});
+ setClosedServices(t,"desk",["SSH"]);
+ check("visitor","desk","SSH","refused",{expectEvent:{action:"refused",device:"desk"}});
+ return t;
+}
+
+const api={eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.ZGSim=api;
 })(globalThis);
