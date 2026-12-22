@@ -10,6 +10,7 @@ const services=["ICMP","HTTPS","DNS","DHCP","NTP","SSH","RDP","OPC UA","Modbus T
 const zones=["IT","DMZ","OT","xIoT","AI","Cloud","Management"];
 const copy=x=>JSON.parse(JSON.stringify(x));
 const invalid=(m)=>{throw new Error(m);};
+function flag(value,fallback,name){if(value===undefined)return fallback;if(typeof value!=="boolean")invalid(name+" must be boolean.");return value;}
 const isEndpoint=d=>roles[d.role]==="endpoint"||roles[d.role]==="console";
 const isObserver=d=>["sensor","hostcontrol"].includes(roles[d.role]);
 const idOK=id=>typeof id==="string"&&/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(id);
@@ -17,7 +18,7 @@ const blank=(model="abstract")=>({version:model==="ipv4"?2:1,devices:[],links:[]
 function addDevice(t,d){
  if(!idOK(d.id)||t.devices.some(x=>x.id===d.id)||!Object.hasOwn(roles,d.role)||!zones.includes(d.zone))invalid("Invalid or duplicate device.");
  if(t.devices.length>=100)invalid("Lab supports up to 100 devices.");
- const a={id:d.id,label:String(d.label||d.id).slice(0,56),role:d.role,zone:d.zone,vlan:Number(d.vlan??10),online:d.online!==false,mode:d.mode||"observe",rules:[],x:Number(d.x??100),y:Number(d.y??100)};
+ const a={id:d.id,label:String(d.label||d.id).slice(0,56),role:d.role,zone:d.zone,vlan:Number(d.vlan??10),online:flag(d.online,true,"online"),mode:d.mode===undefined?"observe":d.mode,rules:[],x:Number(d.x??100),y:Number(d.y??100)};
  if(!Number.isInteger(a.vlan)||a.vlan<1||a.vlan>4094||!["observe","prevent"].includes(a.mode)||!Number.isFinite(a.x)||!Number.isFinite(a.y))invalid("Invalid settings.");
  if(d.rules!==undefined){if(!Array.isArray(d.rules)||d.rules.length>50)invalid("Invalid rules.");a.rules=d.rules.map(r=>validateRule(r));}
  if(t.version===2){a.interfaces=[];a.routes=[];}
@@ -36,9 +37,9 @@ function addLink(t,l){
  if(kind==="data"&&(isObserver(a)||isObserver(b)))invalid("Passive and host sensors do not forward traffic.");
  if(kind==="mirror"&&!(roles[b.role]==="sensor"||roles[b.role]==="hostcontrol"))invalid("Mirror destination must be a sensor.");
  if(kind==="telemetry"&&roles[b.role]!=="console")invalid("Telemetry destination must be a console.");
- if(kind==="data"&&a.role==="wireless"&&medium!=="Wireless"&&medium!=="Copper")invalid("Access point supports wireless clients or copper uplink in this model.");
+ if(kind==="data"&&(a.role==="wireless"||b.role==="wireless")&&medium!=="Wireless"&&medium!=="Copper")invalid("Access point supports wireless clients or copper uplink in this model.");
  if(t.links.some(x=>x.kind===kind&&((x.a===a.id&&x.b===b.id)||(x.a===b.id&&x.b===a.id))))invalid("Duplicate connection.");
- t.links.push({id:l.id,a:a.id,b:b.id,kind,medium,vlan,up:l.up!==false});
+ t.links.push({id:l.id,a:a.id,b:b.id,kind,medium,vlan,up:flag(l.up,true,"up")});
 }
 function parse(raw){
  if(!raw||![1,2].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
@@ -59,11 +60,13 @@ function parse(raw){
 }
 function addCase(t,c){
  const source=t.devices.find(d=>d.id===c?.from&&isEndpoint(d)),target=t.devices.find(d=>d.id===c?.to&&isEndpoint(d));
- const reasons=t.version===2?["delivered","policy","offline","path","control","design","address","neighbor","route","return","loop"]:["delivered","policy","offline","path","control","design"];
+ const reasons=t.version===2?["delivered","policy","offline","control","design","address","neighbor","route","return","loop"]:["delivered","policy","offline","path","control","design"];
  if(!c||!source||!target||source===target||!services.includes(c.service)||!reasons.includes(c.want)||t.cases.length>=100)invalid("Invalid test case.");
- const result={from:c.from,to:c.to,service:c.service,want:c.want,marker:!!c.marker,authorized:!!c.authorized};
+ const result={from:c.from,to:c.to,service:c.service,want:c.want,marker:flag(c.marker,false,"marker"),authorized:flag(c.authorized,false,"authorized")};
+ flag(c.reply,true,"reply");
  if(t.version===2){
-  result.sourceInterface=c.sourceInterface||"";result.targetInterface=c.targetInterface||"";result.reply=c.reply!==false;
+  result.sourceInterface=c.sourceInterface===undefined?"":c.sourceInterface;result.targetInterface=c.targetInterface===undefined?"":c.targetInterface;result.reply=flag(c.reply,true,"reply");
+  if(typeof result.sourceInterface!=="string"||typeof result.targetInterface!=="string")invalid("Interface selection must be a cable ID.");
   if(result.sourceInterface&&!source.interfaces.some(i=>i.link===result.sourceInterface)||result.targetInterface&&!target.interfaces.some(i=>i.link===result.targetInterface))invalid("Saved test selects an interface not configured on its endpoint.");
  }
  t.cases.push(result);
@@ -72,7 +75,7 @@ function trace(t,c){
  const by=new Map(t.devices.map(d=>[d.id,d])),src=by.get(c.from),dst=by.get(c.to),events=[],steps=[],path=[],traversedLinks=[];
  const finish=(reason,why)=>({reason,why,path,traversedLinks,steps:[...steps,why],events});
  if(!src||!dst||src===dst||!isEndpoint(src)||!isEndpoint(dst)||!services.includes(c.service))return finish("invalid","Select two distinct endpoints and a modeled service.");
- if(!src.online||!dst.online)return finish("offline","Source or destination is offline.");
+ if(src.online!==true||dst.online!==true)return finish("offline","Source or destination is offline.");
  const queue=[{at:src.id,vlan:src.vlan,path:[src.id],links:[]}],seen=new Set([src.id+":"+src.vlan]);let route;
  // Discover a physical candidate without evaluating policy. Never search for a policy bypass.
  while(queue.length){
@@ -80,9 +83,9 @@ function trace(t,c){
   if(p.at===dst.id){if(p.vlan===dst.vlan){route=p;break;}continue;}
   if(isEndpoint(dev)&&dev!==src)continue;
   for(const l of t.links){
-   if(l.kind!=="data"||!l.up)continue;
+   if(l.kind!=="data"||l.up!==true)continue;
    const next=l.a===p.at?l.b:l.b===p.at?l.a:null,n=by.get(next);
-   if(!n||!n.online||p.path.includes(next))continue;
+   if(!n||n.online!==true||p.path.includes(next))continue;
    const routed=["l3","policy"].includes(type);
    if(!routed&&l.vlan!==p.vlan)continue;
    const key=next+":"+l.vlan;
@@ -102,15 +105,15 @@ function trace(t,c){
   }
   if(kind==="diode"&&i>0&&route.links[i-1].b!==d.id)return finish("control",d.label+": inbound direction disallowed.");
   if(kind==="diode"&&route.links[i]&&route.links[i].a!==d.id)return finish("control",d.label+": outbound direction disallowed.");
-  if(kind==="access"&&!c.authorized)return finish("control",d.label+": synthetic authorization absent.");
+  if(kind==="access"&&c.authorized!==true)return finish("control",d.label+": synthetic authorization absent.");
   if(kind==="web"&&c.service!=="HTTPS")return finish("control",d.label+": non-web service unsupported.");
   if(kind==="proxy"&&c.service!=="HTTPS")return finish("control",d.label+": non-web proxy service unsupported.");
-  if(c.marker&&["inline","web","dlp","policy"].includes(kind)){
+  if(c.marker===true&&["inline","web","dlp","policy"].includes(kind)){
    events.push({device:d.id,action:d.mode==="prevent"?"blocked":"observed",detail:"Synthetic safety marker"});
    if(d.mode==="prevent")return finish("control",d.label+": synthetic marker blocked.");
   }
-  for(const l of t.links.filter(l=>l.a===d.id&&l.kind==="mirror"&&l.up)){
-   const sensor=by.get(l.b);if(!sensor.online||!c.marker)continue;
+  for(const l of t.links.filter(l=>l.a===d.id&&l.kind==="mirror"&&l.up===true)){
+   const sensor=by.get(l.b);if(sensor.online!==true||c.marker!==true)continue;
    const host=roles[sensor.role]==="hostcontrol";
    events.push({device:sensor.id,action:host&&sensor.mode==="prevent"?(d.zone==="OT"?"review":"contained"):"alert",detail:"Synthetic observation at "+d.id});
    if(host&&sensor.mode==="prevent"&&d.zone!=="OT"&&isEndpoint(d))return finish("control",sensor.label+": synthetic endpoint containment.");
@@ -121,13 +124,18 @@ function trace(t,c){
 }
 function withTelemetry(t,result){
  const delivered=[];
- for(const e of result.events)for(const l of t.links.filter(l=>l.kind==="telemetry"&&l.a===e.device&&l.up)){
+ for(const e of result.events)for(const l of t.links.filter(l=>l.kind==="telemetry"&&l.a===e.device&&l.up===true)){
   const target=t.devices.find(d=>d.id===l.b);
-  if(target?.online)delivered.push({...e,collector:target.id});
+  if(target?.online===true)delivered.push({...e,collector:target.id});
  }
  return {...result,telemetry:delivered};
 }
-function run(t,c){return withTelemetry(t,t.version===2?traceIPv4(t,c):trace(t,c));}
+function run(t,c){
+ if(!c||["marker","authorized","reply"].some(key=>c[key]!==undefined&&typeof c[key]!=="boolean")){
+  const why="Flow flags must be boolean when supplied.";return {reason:"invalid",why,path:[],traversedLinks:[],steps:[why],events:[],telemetry:[]};
+ }
+ return withTelemetry(t,t.version===2?traceIPv4(t,c):trace(t,c));
+}
 function acceptance(t){return t.cases.map(c=>{const result=run(t,c);return {...c,...result,pass:result.reason===c.want};});}
 function preset(track="OT"){
  const t=blank(),ot=track==="OT",a=ot?"hmi":"workstation",b=ot?"historian":"server",z=ot?"OT":"IT";
@@ -168,12 +176,22 @@ function prefixValue(value,min=0,max=32){
 function unicast(ip){
  const n=ipNumber(ip),first=n>>>24;
  if(first===0||first===127||first>=224)invalid("Use a unicast IPv4 address.");
+ if((n>>>16)===0xa9fe)invalid("IPv4 link-local addressing is outside the routed model.");
  return n;
 }
 function usable(ip,prefix){
  const n=unicast(ip),network=net(n,prefix),broadcast=(network|(~mask(prefix)))>>>0;
  if(n===network||n===broadcast)invalid("Interface address is a subnet or broadcast address.");
  return n;
+}
+function distinctOnLinkNeighbor(iface,ip){
+ const local=ipNumber(iface.ip),target=ipNumber(ip),network=net(local,iface.prefix),broadcast=(network|(~mask(iface.prefix)))>>>0;
+ return target!==local&&target!==network&&target!==broadcast&&onLink(local,target,iface.prefix);
+}
+function setLinkVlan(t,id,value){
+ const l=t.links.find(x=>x.id===id),vlan=Number(value);
+ if(!l||l.kind!=="data"||typeof value==="boolean"||value===null||value===""||typeof value==="string"&&!/^\d+$/.test(value)||!Number.isInteger(vlan)||vlan<1||vlan>4094)invalid("Choose a data cable and VLAN 1–4094.");
+ l.vlan=vlan;return l;
 }
 function dataCable(t,id){return t.links.find(l=>l.id===id&&l.kind==="data");}
 function attached(l,id){return l&&(l.a===id||l.b===id);}
@@ -224,11 +242,11 @@ function removeDevice(t,id){
 // No actual ARP traffic, MAC learning, or packet capture is emitted.
 function neighbor(t,by,node,iface,target){
  const first=dataCable(t,iface.link);
- if(!first||!first.up)return {reason:"neighbor",why:node.label+": outgoing interface cable is down."};
+ if(!first||first.up!==true)return {reason:"neighbor",why:node.label+": outgoing interface cable is down."};
  const vlan=first.vlan,queue=[],seen=new Set(),matches=[];
  function other(l,id){return l.a===id?l.b:l.b===id?l.a:null;}
  function enqueue(id,l,nodes,links){
-  const d=by.get(id);if(!d||!d.online||isObserver(d))return;
+  const d=by.get(id);if(!d||d.online!==true||isObserver(d))return;
   const key=isAddressable(d)?id+":"+l.id:id;
   if(seen.has(key))return;seen.add(key);
   queue.push({d,ingress:l,nodes:[...nodes,d.id],links:[...links,l.id]});
@@ -236,7 +254,7 @@ function neighbor(t,by,node,iface,target){
  enqueue(other(first,node.id),first,[],[]);
  // Stable traversal order ensures the path is reproducible regardless of
  // JSON connection-array order. No policy-driven alternate path search.
- const cables=t.links.filter(l=>l.kind==="data"&&l.up&&l.vlan===vlan).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ const cables=t.links.filter(l=>l.kind==="data"&&l.up===true&&l.vlan===vlan).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
  for(let k=0;k<queue.length;k++){
   const q=queue[k],d=q.d;
   if(d.id===node.id)continue;
@@ -278,11 +296,11 @@ function traceIPv4(t,c){
  const empty=()=>({path:[],traversedLinks:[],steps:[],why:"",reason:"invalid",boundaries:0});
  const reject=(why,reason="invalid")=>({reason,why,path:[],traversedLinks:[],steps:[why],events,routeDecisions,returnPath:[],returnLinks:[],returnSteps:[],returnReason:null,symmetric:null});
  if(!src||!dst||src===dst||!isEndpoint(src)||!isEndpoint(dst)||!services.includes(c.service))return reject("Choose distinct endpoints and a modeled service.");
- if(!src.online||!dst.online)return reject("Source or destination is offline.","offline");
+ if(src.online!==true||dst.online!==true)return reject("Source or destination is offline.","offline");
  const s=selectInterface(src,c.sourceInterface),d=selectInterface(dst,c.targetInterface);
  if(!s||!d)return reject("Configure an IPv4 interface on both endpoints; choose an interface explicitly on multi-interface endpoints.","address");
  if(s.ip===d.ip)return reject("Source and destination have the same IPv4 address.","address");
- const states=new Set(),marker=!!c.marker;
+ const states=new Set(),marker=c.marker===true;
  function walk(origin,target,startIface,destIface,direction){
   const res=empty(),visits=new Set(),from=origin.zone,to=target.zone,isReply=direction==="reply";
   let current=origin,inbound=null,iface=startIface;
@@ -290,9 +308,9 @@ function traceIPv4(t,c){
   const finish=(reason,why)=>{res.reason=reason;res.why=why;res.steps.push(why);return res;};
   const observe=(dev)=>{
    if(!marker||isReply)return null;
-   for(const l of t.links.filter(l=>l.kind==="mirror"&&l.a===dev.id&&l.up)){
+   for(const l of t.links.filter(l=>l.kind==="mirror"&&l.a===dev.id&&l.up===true)){
     const sensor=by.get(l.b);
-    if(!sensor?.online)continue;
+    if(sensor?.online!==true)continue;
     const host=roles[sensor.role]==="hostcontrol",prevention=host&&sensor.mode==="prevent"&&isEndpoint(dev);
     event(sensor.id,prevention?(dev.zone==="OT"?"review":"contained"):"alert","Synthetic observation at "+dev.id);
     if(prevention&&dev.zone!=="OT")return sensor.label+": synthetic endpoint containment.";
@@ -316,7 +334,7 @@ function traceIPv4(t,c){
    }
    if(kind==="diode"&&incoming&&incoming.b!==dev.id||kind==="diode"&&outgoing&&outgoing.a!==dev.id)
     return {reason:"control",why:dev.label+": one-way direction disallowed."};
-   if(kind==="access"&&!c.authorized)return {reason:"control",why:dev.label+": synthetic session authorization absent."};
+   if(kind==="access"&&c.authorized!==true)return {reason:"control",why:dev.label+": synthetic session authorization absent."};
    if(["web","proxy"].includes(kind)&&c.service!=="HTTPS")return {reason:"control",why:dev.label+": modeled web appliance supports HTTPS flows only."};
    if(marker&&!isReply&&["inline","web","dlp","policy"].includes(kind)){
     event(dev.id,dev.mode==="prevent"?"blocked":"observed","Synthetic safety marker");
@@ -347,8 +365,8 @@ function traceIPv4(t,c){
     const denied=apply(current,inbound,out);if(denied)return finish(denied.reason,denied.why);
    }
    if(current===origin){routeDecisions.push({direction,device:current.id,ingress:null,egress:iface.link,prefix:route.network+"/"+route.prefix,type:route.type,nextHop:route.nextHop});res.steps.push(origin.label+" selects "+route.type+" neighbor "+route.nextHop);}
-   if(route.nextHop===iface.ip||!onLink(ipNumber(iface.ip),ipNumber(route.nextHop),iface.prefix))
-    return finish("route",current.label+": next hop "+route.nextHop+" is not a distinct on-link neighbor of "+iface.ip+"/"+iface.prefix+".");
+   if(!distinctOnLinkNeighbor(iface,route.nextHop))
+    return finish("route",current.label+": next hop "+route.nextHop+" is not a usable, distinct on-link neighbor of "+iface.ip+"/"+iface.prefix+".");
    const found=neighbor(t,by,current,iface,route.nextHop);
    if(found.reason)return finish(found.reason,found.why);
    const {match}=found;
@@ -400,6 +418,6 @@ function routedPreset(track="OT"){
  return t;
 }
 
-const api={roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice};
+const api={roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
 if(typeof module==="object"&&module.exports)module.exports=api;else root.ZGSim=api;
 })(globalThis);

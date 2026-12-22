@@ -100,14 +100,53 @@ test("strict address/route syntax, import validation, removal of dependent confi
  m.removeLink(t,"l1");assert.equal(find(t,"client").interfaces.length,0);assert.ok(!t.cases.some(c=>c.sourceInterface==="l1"));assert.deepEqual(m.parse(m.copy(t)),t);
  m.removeDevice(t,"core");assert.ok(!t.links.some(l=>l.a==="core"||l.b==="core"));assert.deepEqual(m.parse(m.copy(t)),t);
 });
-test("routed UI: load example, trace, modify gateway, edit routes, save acceptance evidence",()=>{
+
+test("sender-directed broadcast and subnet ID are not valid next hops even with asymmetric masks",()=>{
+ for(const [src,gw] of [["10.0.0.10","10.0.0.255"],["10.0.1.10","10.0.1.0"]]){
+  const t=pair("router");ip(t,"a","la",src,gw,24);ip(t,"mid","la",gw,"",23);
+  ip(t,"b","lb","10.0.2.20","10.0.2.1");ip(t,"mid","lb","10.0.2.1");t.links.find(l=>l.id==="lb").vlan=20;
+  const r=m.run(t,flow("a","b"));assert.equal(r.reason,"route");assert.match(r.why,/usable, distinct on-link neighbor/);
+ }
+ const t=pair();ip(t,"b","lb","10.0.0.255","",23);
+ assert.equal(m.run(t,flow("a","b")).reason,"route");
+ // Static next hop has a broader mask and owns the sender's broadcast IP.
+ const p=m.routedPreset();ip(p,"core","l5","10.10.20.255","",23);find(p,"edge").routes=[];
+ m.addRoute(p,"edge",{network:"10.10.30.0",prefix:24,nextHop:"10.10.20.255",link:"l3"});
+ assert.equal(m.run(p,flow()).reason,"route");
+});
+test("IPv4 link-local addressing is expressly outside the routed model",()=>{
+ const t=pair();assert.throws(()=>ip(t,"a","la","169.254.1.2","",16),/link-local/);
+ assert.throws(()=>ip(t,"a","la","10.0.0.10","169.254.1.1"),/link-local/);
+ assert.throws(()=>m.addRoute(m.routedPreset(),"edge",{network:"10.0.40.0",prefix:24,nextHop:"169.254.1.1",link:"l3"}),/link-local/);
+});
+test("strict booleans cannot silently authorize or energize malformed imported projects",()=>{
+ for(const version of [1,2]){
+  const t=version===1?m.preset():m.routedPreset();
+  const a=m.copy(t);a.devices[0].online="false";assert.throws(()=>m.parse(a),/online must be boolean/);
+  const b=m.copy(t);b.links[0].up="false";assert.throws(()=>m.parse(b),/up must be boolean/);
+  for(const field of ["authorized","marker","reply"]){const c=m.copy(t);c.cases[0][field]="false";assert.throws(()=>m.parse(c),new RegExp(field+" must be boolean"));
+   const f=flow("client","service","HTTPS",{[field]:"false"});assert.equal(m.run(t,f).reason,"invalid");}
+  const defaults=m.copy(t);delete defaults.devices[0].online;delete defaults.links[0].up;delete defaults.cases[0].authorized;delete defaults.cases[0].marker;delete defaults.cases[0].reply;
+  const p=m.parse(defaults);assert.equal(p.devices[0].online,true);assert.equal(p.links[0].up,true);assert.equal(p.cases[0].authorized,false);assert.equal(p.cases[0].marker,false);if(version===2)assert.equal(p.cases[0].reply,true);
+ }
+ const c=pair("nac");assert.equal(m.run(c,flow("a","b")).reason,"control");assert.equal(m.run(c,flow("a","b","HTTPS",{authorized:true})).reason,"delivered");
+});
+test("wireless media validation is symmetric; cable VLAN editing preserves endpoint addressing and routes",()=>{
+ for(const order of [["ap","ws"],["ws","ap"]]){const t=m.blank();device(t,"ap","wireless");device(t,"ws","workstation");assert.throws(()=>m.addLink(t,{id:"l",a:order[0],b:order[1],medium:"Fiber"}),/Access point/);}
+ const t=m.routedPreset(),before=m.copy(find(t,"edge"));m.setLinkVlan(t,"l2",999);assert.equal(m.run(t,flow()).reason,"neighbor");assert.deepEqual(find(t,"edge"),before);
+ m.setLinkVlan(t,"l2",10);assert.equal(m.run(t,flow()).reason,"delivered");
+ for(const bad of ["",null,true,0,4095,"20x",3.5])assert.throws(()=>m.setLinkVlan(t,"l2",bad));
+ assert.throws(()=>m.setLinkVlan(t,"mirror",10));
+});
+
+test("routed UI: load example, trace, modify gateway, edit routes, save acceptance evidence",async()=>{
  const fs=require("node:fs"),path=require("node:path"),{JSDOM}=require("jsdom"),dir=path.join(__dirname,"../sim");
  const dom=new JSDOM(fs.readFileSync(path.join(dir,"index.html"),"utf8"),{url:"https://example.test/sim/",runScripts:"outside-only"}),w=dom.window,$=id=>w.document.getElementById(id);
  for(const f of ["engine.js","ui.js"])w.eval(fs.readFileSync(path.join(dir,f),"utf8"));
  w.confirm=()=>true;
  const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new w.Event("change",{bubbles:true}));};
  const submit=id=>$(id).dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
- assert.equal($("ip-config").hidden,true);$("routed-ot").click();assert.equal($("ip-config").hidden,false);assert.match($("model-mode").textContent,/Routed IPv4/);
+ assert.equal($("ip-config").hidden,true);assert.equal($("legacy-vlan").hidden,false);$("routed-ot").click();assert.equal($("ip-config").hidden,false);assert.equal($("legacy-vlan").hidden,true);assert.equal($("device-vlan").disabled,true);assert.match($("model-mode").textContent,/Routed IPv4/);
  $("run-cases").click();assert.match($("cases").textContent,/4\/4 passed/);assert.equal($("evidence").disabled,false);
  set("from","client");set("to","remote");set("service","HTTPS");submit("flow-form");assert.match($("trace").textContent,/DELIVERED/);assert.match($("trace").textContent,/Reply · delivered/);assert.match($("trace").textContent,/10\.10\.30\.0\/24/);
  set("ip-device","client");set("ip-link","l1");assert.equal($("ip-address").value,"10.10.10.20");set("ip-gateway","");submit("interface-form");assert.equal($("evidence").disabled,true);submit("flow-form");assert.match($("trace").textContent,/no default gateway/);
@@ -115,7 +154,11 @@ test("routed UI: load example, trace, modify gateway, edit routes, save acceptan
  set("route-device","edge");set("route-link","l3");set("route-network","10.10.30.20");set("route-prefix","32");set("route-next-hop","10.10.20.99");submit("route-form");submit("flow-form");assert.match($("trace").textContent,/NEIGHBOR/);
  const route=[...$("route-list").querySelectorAll(".link-row")].find(r=>r.textContent.includes("10.10.30.20/32"));route.querySelector("button").click();submit("flow-form");assert.match($("trace").textContent,/DELIVERED/);
  $("run-cases").click();assert.match($("cases").textContent,/4\/4 passed/);w.URL.createObjectURL=()=> "blob:ipv4";w.URL.revokeObjectURL=()=>{};w.HTMLAnchorElement.prototype.click=function(){assert.equal(this.download,"zeroguard-acceptance.json")};$("evidence").click();
+ const cableInput=$("links").querySelector('input[aria-label="VLAN for cable l2"]'),cableRow=cableInput.parentElement;assert.equal(cableInput.value,"10");cableInput.value="999";[...cableRow.querySelectorAll("button")].find(b=>b.textContent==="Apply cable VLAN").click();assert.equal($("evidence").disabled,true);submit("flow-form");assert.match($("trace").textContent,/NEIGHBOR/);
+ const resetVlan=$("links").querySelector('input[aria-label="VLAN for cable l2"]');resetVlan.value="10";[...resetVlan.parentElement.querySelectorAll("button")].find(b=>b.textContent==="Apply cable VLAN").click();submit("flow-form");assert.match($("trace").textContent,/DELIVERED/);
  const project=JSON.parse(w.localStorage.getItem("zg-workspace-v1"));assert.equal(project.version,2);assert.deepEqual(m.parse(project),project);
- $("it").click();assert.equal($("ip-config").hidden,true);$("run-cases").click();assert.match($("cases").textContent,/2\/2 passed/);
+ const bigJSON=JSON.stringify(project)+" ".repeat(550000);Object.defineProperty($("load"),"files",{configurable:true,value:[{size:bigJSON.length,text:async()=>bigJSON}]});await $("load").onchange({target:$("load")});assert.match($("notice").textContent,/validated and imported/);
+ $("it").click();assert.equal($("ip-config").hidden,true);assert.equal($("legacy-vlan").hidden,false);assert.equal($("device-vlan").disabled,false);$("run-cases").click();assert.match($("cases").textContent,/2\/2 passed/);
+ for(const blank of ["blank","routed-blank"]){$(blank).click();$("run-cases").click();assert.match($("cases").textContent,/not evaluated/);assert.equal($("evidence").disabled,true);}
  w.close();
 });
