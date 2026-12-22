@@ -264,3 +264,13 @@ test("browser controls run the repair, evidence guards, packet inspector, sessio
  $("ethernet-blank").click();$("run-cases").click();assert.equal($("evidence").disabled,true);
  assert.deepEqual(errors,[]);w.close();
 });
+
+test("an unrelated flooded copy dropped by a diode cannot certify a control denial",()=>{
+ const t=campus();add(t,"observer","diode");add(t,"unrelated","server");
+ wire(t,"offPath","observer","west",20);wire(t,"unused","unrelated","observer",20);
+ const r=flow(t,2);
+ assert.ok(act(r,"drop").some(p=>p.device==="observer"));
+ assert.equal(r.reason,"neighbor");assert.equal(m.acceptance(t)[2].pass,true);
+ assert.equal(flow(t,1).reason,"delivered");
+ assert.equal(flow(chain("diode"),0,{reply:false}).reason,"control");
+});

@@ -151,10 +151,17 @@ function simulation(t, by, key = session()) {
     const src = mac(origin.id,iface.link), broadcast = dst === BROADCAST;
     const attrs = {direction,protocol,src,dst,...packet};
     const seen = new Set(), matches = [], queue = [];
-    let failure = null, conflict = false;
+    let failure = null, conflict = false, branched = false;
     function drop(reason,device,link,detail,vlan) {
       log("drop",device,detail,{...attrs,link,vlan});
-      if (!failure || reason === "control") failure = {reason,why:device+" / "+link+" · "+detail};
+      // After replication a dropped copy is evidence about that branch
+      // only. It cannot establish why the intended neighbor did not reply.
+      if (branched) {
+        if (!failure) failure = {reason:"neighbor",why:origin.id+": no response from "+target+
+          ". A flooded copy stopped at "+device+" / "+link+" · "+detail+". Inspect all branches."};
+      } else if (!failure || reason === "control") {
+        failure = {reason,why:device+" / "+link+" · "+detail};
+      }
     }
     function transmit(device,link,vlan,path) {
       const id = other(link,device), peer = by.get(id);
@@ -221,6 +228,8 @@ function simulation(t, by, key = session()) {
       }
       if (bridge) log(known ? "unicast" : "flood",id,known ? "Known MAC → "+known.link :
                       (broadcast ? "Broadcast" : "Unknown unicast")+" · VLAN "+vlan,fields);
+      if (!known && !branched)
+        branched = adj.get(id).filter(l => l !== ingress && member(end(l,id),vlan)).length > 1;
       for (const outgoing of adj.get(id)) {
         if (outgoing === ingress || (known && known.link !== outgoing.id)) continue;
         const out = end(outgoing,id);
