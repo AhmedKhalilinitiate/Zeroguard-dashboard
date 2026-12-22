@@ -1,52 +1,38 @@
-# ZeroGuard expandable network workspace
+# ZeroGuard network simulation workspace
 
-This workspace supplements the guided OT/IT Architecture Studio, rather than replacing it.
-It is an offline-in-browser, synthetic forward-flow educational model. It is not a
-Cisco Packet Tracer equivalent or a virtual appliance emulator.
+This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
+
+## Two deliberately distinct fidelity modes
+
+- **Abstract (project version 1):** Existing training projects and local storage remain readable. The graph selects a deterministic VLAN-compatible forward path, evaluates role-family controls, and reports delivery without promising a return path or IP forwarding.
+- **Routed IPv4 (project version 2):** Choose Routed example · OT or IT (examples include a local subnet, firewall, DMZ, and downstream management router), or New IPv4 topology. Configure an IPv4 address and /1–30 prefix on each addressable data cable end. Configure endpoint default gateways and static routes with an explicit next-hop IP, prefix (/0–32) and outbound interface. Connected routes derive from interface addresses. IP forwarding is entirely synthetic.
+
+Routed examples include independently evaluated request and reply routes. To practice diagnosis, disconnect a link, turn a node off, set an off-link endpoint gateway, delete a static route, or add an intentionally invalid next hop. The trace reports which stage failed. Restore configuration to rerun recorded acceptance tests. The optional one-way setting deliberately claims no reply verification.
 
 ## Demonstrated capabilities
 
-- Editable topology: 100 devices and 200 links, seven zones, labeled media and VLANs.
-- Endpoint, switch, routing, firewall/NGFW and explicit first-match zone policy;
-  default deny at security gateways. The separate "design" outcome indicates a
-  cross-zone path without a gateway, not a real on-wire denial.
-- Abstract inline IPS/WAF/proxy, synthetic approval on VPN/ZTNA/NAC/PAM/PKI,
-  one-way data transfer direction and DLP marker handling; these share role-family
-  behaviors, not actual product functions.
-- Passive observation, local fictional endpoint containment outside OT, OT human
-  review instead of automated containment, and explicit telemetry to management
-  consoles. No synthetic alert simulates a genuine intrusion.
-- Power/link failures, local project persistence, checked JSON import, export,
-  ordered policies, trace and acceptance evidence. Exported evidence is scoped to
-  the topology and selected cases, never a statement of compliance.
-- Role-specific regression checks; browser DOM checks for the build/flow/export
-  workflow. See `tests/sim_workspace.test.cjs`.
+- Editable topology: 100 devices and 200 links; seven zones and VLAN/media labels; versioned checked JSON project import/export and local persistence.
+- Deterministic same-subnet delivery, endpoint gateway choice, per-interface connected and static-route selection by longest matching prefix, connected preference only for ties, exact VLAN-constrained neighbor resolution, no implicit endpoint/router L2 bridging, duplicate-neighbor detection, forwarding loop detection and 64-hop limit.
+- Explicit endpoint interface selection when multihomed; separate forward and reply link paths, route choices, and failure reason. A reply through an unexpected gateway/interface pair fails the synthetic session-state gate. Successful asymmetric routed paths are identified rather than assumed symmetric.
+- Ordered gateway and firewall/NGFW policy with default deny; an unprotected cross-zone "design" outcome is a design warning, not an on-wire security denial. Rules use simulated endpoint zones and selected service labels, not vendor-specific interface-zone or address-object semantics.
+- Abstract inline IPS/WAF/proxy, synthetic approval on VPN/ZTNA/NAC/PAM/PKI, one-way diode direction and DLP marker handling; these share role-family behavior, not actual product functions.
+- Passive observation, fictional endpoint containment outside OT, OT human review instead of automatic isolation, synthetic event telemetry to consoles. Markers are fictional test flags, not real attacks or payloads.
+- Power/link outages, test assertions, exact trace links, and export of scoped acceptance evidence; results never establish regulatory compliance.
+
+Tests: `node --test tests/sim_workspace.test.cjs tests/sim_ipv4.test.cjs tests/network_lab.test.cjs` (install JS DOM harness `npm install --no-save --no-package-lock jsdom@26` before running). Python and full app checks remain in CI.
 
 ## Fidelity boundaries
 
-The graph is deterministic and chooses a candidate based on available links and VLAN
-continuity before evaluating downstream policy. It does not calculate IP routes or
-simulate frames, ARP, STP, routing protocols, TCP session/reply states, timers,
-throughput, encrypted sessions, payload inspection, real device images or license
-features. The selected path is not a representation of ECMP or all possible paths.
-xIoT, cloud and AI roles are generic endpoints. DNS, DHCP, NTP, directory and backup
-roles are endpoint placeholders; service names are flow labels. CMC, SIEM, XDR,
-FortiManager-like and other console roles do not implement real vendor software.
-Physical cable media are labels, not vendor port-capability validation. Use the
-existing guided labs for port, maintenance and standards workflows. No code sends
-packets or connects to real target devices.
+The model chooses a deterministic shortest VLAN path to an explicitly selected IP neighbor. It does not simulate real ARP frames, CAM learning, STP, tagged trunks, LAG, dynamic routing, route recursion, ECMP, IPv6, NAT, /31 or /32 interface schemes, packet timing, bit-level media, TCP handshakes/sequence tracking, encryption or protocol payload exchanges. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. Actual routers have additional route-admission and control-plane behavior. The stateful policy exercise is a **single synthetic request/reply pair**, not a persistent connection table. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
 
-## Design references and validation gate
+Every piece of equipment is an abstract role. DNS, DHCP, NTP, directory, backup, xIoT, cloud and AI are generic endpoints or service labels; CMC, SIEM, XDR, FortiManager-like and other consoles are not branded vendor software. Physical media are labels, not vendor port compatibility. The existing guided labs remain the place for maintenance and standards workflows. No code emits packets or connects to real devices. Do not enter operational configurations; use fictional lab data. Real deployment requires approved site-specific maintenance and validation.
 
-- [NIST SP 800-82 Rev. 3](https://csrc.nist.gov/pubs/sp/800/82/r3/final)
-  for OT availability and segmentation concepts.
-- [NIST CSF](https://www.nist.gov/cyberframework) for security outcome framing.
-- [Cisco Packet Tracer](https://www.netacad.com/courses/packet-tracer) for
-  distinguishing actual protocol simulation from graph-based classroom exercises.
+## Design reference and further engineering gates
 
-Next development gates: standards-backed evidence matrix with actual functional
-test mappings; per-interface IP and mask validation; explicit L2/L3 forwarding,
-stateful return flows, reproducible packet lifecycle and isolated emulation adapters
-only with legal images and a suitable compute environment. GitHub Pages alone
-cannot run appliance VMs. Deployment readiness always requires approved
-site-specific testing, maintenance and rollback on a representative platform.
+- [RFC 1122 §3.3.1](https://www.rfc-editor.org/rfc/rfc1122#section-3.3.1) informs local versus remote host delivery and gateway selection.
+- [RFC 1812 §5.2.4](https://www.rfc-editor.org/rfc/rfc1812#section-5.2.4) informs IP next-hop and longest-match forwarding; this is only a subset.
+- [NIST SP 800-41 Rev. 1](https://csrc.nist.gov/pubs/sp/800/41/r1/final) informs gateway policy and stateful inspection concepts.
+- [NIST SP 800-82 Rev. 3](https://csrc.nist.gov/pubs/sp/800/82/r3/final) informs OT availability and segmentation; [NIST CSF](https://www.nist.gov/cyberframework) frames security outcomes.
+- [Cisco Packet Tracer](https://www.netacad.com/courses/packet-tracer) illustrates actual protocol simulation, distinct from the model here.
+
+Remaining engineering gates: explicit per-port VLAN configuration and Ethernet learning; routing control-plane and protocol state machines; service-level packet lifecycle; independently validated device behavior; standards-backed acceptance mappings; isolated emulation adapters only with legal images and suitable compute. GitHub Pages alone cannot run appliance VMs.
