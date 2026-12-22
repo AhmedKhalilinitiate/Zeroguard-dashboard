@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-22T06:50:17Z",
-  "records": 31676,
+  "generatedAt": "2026-12-22T15:57:07Z",
+  "records": 31827,
   "sources": {
     "kev": {
       "ok": true,
@@ -11,28 +11,28 @@
       "collectorVersion": 2,
       "ok": false,
       "partial": true,
-      "count": 930,
+      "count": 305,
       "requests": 100,
       "requestBudget": 100,
       "timeoutRetries": 0,
       "stopReason": "request_budget",
-      "verifiedSlices": 58,
-      "preferredWindowMs": 674816,
+      "verifiedSlices": 44,
+      "preferredWindowMs": 128,
       "totalResults": null,
       "processed": 0,
       "uniqueProcessed": 0,
-      "windowStart": "2026-12-17T21:49:37.241",
-      "windowEnd": "2026-12-17T22:00:52.057",
+      "windowStart": "2026-12-17T21:55:10.428",
+      "windowEnd": "2026-12-17T21:55:10.556",
       "pageSize": 62,
       "identityLedgerVerified": true,
       "coverageStart": "2026-11-24T07:25:33.000",
-      "completedThrough": "2026-12-17T21:49:37.241",
+      "completedThrough": "2026-12-17T21:55:10.428",
       "catchUpThrough": "2026-12-20T05:15:48.472",
-      "lagHours": 105.01,
+      "lagHours": 114.03,
       "cursor": {
         "version": 2,
-        "start": "2026-12-17T21:49:37.241",
-        "end": "2026-12-17T22:00:52.057",
+        "start": "2026-12-17T21:55:10.428",
+        "end": "2026-12-17T21:55:10.556",
         "offset": 0,
         "pageSize": 62,
         "catchUpThrough": "2026-12-20T05:15:48.472"
@@ -78,23 +78,23 @@
       "count": 0,
       "attempted": 12,
       "failed": 0,
-      "eligibleAtStart": 14218,
+      "eligibleAtStart": 14211,
       "scope": "Bounded per-CVE identity refresh, not historical coverage",
       "url": "https://nvd.nist.gov/"
     },
     "cna_identity": {
       "ok": true,
-      "count": 240,
+      "count": 147,
       "attempted": 250,
       "failed": 0,
-      "noEvidence": 10,
-      "eligibleAtStart": 14351,
+      "noEvidence": 103,
+      "eligibleAtStart": 14212,
       "scope": "Bounded official CVE List identity enrichment",
       "url": "https://github.com/CVEProject/cvelistV5"
     },
     "epss": {
       "ok": true,
-      "count": 31296,
+      "count": 31443,
       "url": "https://www.first.org/epss/"
     },
     "rss_BleepingComputer": {
@@ -108,13 +108,13 @@
       "url": "https://feeds.feedburner.com/TheHackersNews"
     },
     "rss_SANS ISC": {
-      "ok": false,
-      "error": "syntax error: line 1, column 0",
+      "ok": true,
+      "count": 10,
       "url": "https://isc.sans.edu/rssfeed.xml"
     },
     "rss": {
       "ok": true,
-      "sources": 2,
+      "sources": 3,
       "totalSources": 3,
       "scope": "Independent security publisher RSS; official CISA uses CSAF"
     },
@@ -127,11 +127,11 @@
     "identity_quality": {
       "ok": true,
       "scope": "Identity evidence coverage, not source availability",
-      "count": 31303,
-      "vendorIdentified": 17238,
-      "productIdentified": 18436,
-      "structuredCPE": 5082,
-      "unknownIdentity": 14066
+      "count": 31454,
+      "vendorIdentified": 17386,
+      "productIdentified": 18584,
+      "structuredCPE": 5083,
+      "unknownIdentity": 14069
     }
   }
 }
