@@ -38,6 +38,7 @@ jobs:
           timeout 45s node tests/academy.browser.test.cjs
           timeout 45s node tests/advanced_academy.browser.test.cjs
           timeout 45s node tests/sim_workspace.test.cjs
+          timeout 45s node tests/sim_ipv4.test.cjs
           timeout 45s node tests/network_lab.test.cjs
       - name: Snapshot validation, when data is present
         run: python scripts/validate.py
