@@ -2,6 +2,26 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Firewall change rehearsal · editable Ethernet and resilience projects
+
+[Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/) and export your draft before choosing **OT firewall change**. This loads an editable six-device plant design. For your own v3/v4 topology, use **Architecture coverage → Rehearse firewall change**. Rehearsals run on a private copy of the current project. Export the change report before closing, resetting or reloading.
+
+**Commissioning exercise.** Planning needs HTTPS to a historian in the DMZ. The IT firewall must deny SSH and the IT monitor must see the expected traffic. The plant firewall must continue to pass the local controller's OPC UA exchange and deny its SSH probe throughout IT maintenance.
+
+1. Select **border** and take a checkpoint. Review all four baseline rows. The separate **plant** firewall lacks its own monitored allow. To rehearse on plant, add a mirror and a monitored allow requirement for it.
+2. Disable **transit**. The HTTPS path fails. SSH is still denied upstream and the two plant flows continue, giving 3/4. Compare the packet events with the baseline. In a separate session, power off border or disable **office** to see both IT checks fail and both plant checks survive.
+3. Restore service and verify against the baseline. Acknowledge the simulated window, stage Lab-2 and restart. Try **Boot without rules** to simulate a failed policy migration. The firewall comes online, but the permitted HTTPS flow now encounters default deny. Verify the failure and restore the checkpoint. Run verification again to prove rollback.
+4. Reset, take a new checkpoint, then approve, stage, restart, boot normally and verify. Repeat with a fresh approval for Lab-3. Inspect the previous outage and download the report. Rollback always returns to the original Lab-1 checkpoint, including after the second hop.
+
+| Scope | Evidence and limits |
+| --- | --- |
+| Preflight | An online firewall or NGFW needs both a monitored allow and a forward denial naming that device. Every saved architecture requirement must pass. Ordinary saved tests and unrelated guided exercises are outside this score. |
+| Change model | One optional power or interface outage per rehearsal. Interface failure takes down one configured data cable at both ends. Results use cold steady-state forwarding. No reboot timing, redundancy protocol, real firmware image, CVE mapping or vendor compatibility is modeled. |
+| Update and recovery | Fictional revisions advance one hop per approval. Boot failure leaves the device offline. Policy migration failure clears the selected device's rules on the isolated copy. Verification checks the configuration and recomputed evidence against the checkpoint. A healthy boot alone cannot accept an update. Verified rollback is a separate outcome. |
+| Report | JSON contains the original topology, operation sequence, committed and candidate revisions, online state, selected fault link, and per-flow results at each measured stage. Packet inspection reruns the chosen snapshot. Approval and staging alone have no flow result. Reports are local training records without authentication or project import semantics. |
+
+Run `node --test tests/sim_maintenance.cjs` for prerequisite, isolation and transition regressions. Run `python3 tests/verify_maintenance.py` for the independent expected histories across 80 combinations of outage, hop count, boot outcome and rollback.
+
 ## Architecture coverage for user-built designs
 
 [Open the workspace](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/). Export your draft before switching scenarios. Choose **New resilient topology** or **New Ethernet topology** to wire your own design. Configure endpoint addresses, gateways, routes and zone policy. For passive visibility, add a mirror from an on-path device to an IDS, NDR or TAP role. Use the **Architecture coverage** link in the scenario toolbar.

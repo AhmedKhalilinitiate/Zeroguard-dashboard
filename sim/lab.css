@@ -216,3 +216,13 @@ th{position:sticky;top:0;background:#0d1b2b;color:var(--muted)}
 #design-rows button{margin:10px 8px 0 0}
 #design-score{color:var(--accent)}
 #design-message{color:#ffd392}
+
+#change{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:16px;width:min(1020px,96vw);max-height:94dvh;padding:clamp(12px,2vw,26px)}
+#change::backdrop{background:#040b15db}
+#change-status{color:var(--accent);font-weight:700}
+#change-error{color:#ffca80}
+#change-rows{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+#change-rows p{margin:5px 0;font-size:14px}
+#change-trace{max-height:32vh;overflow:auto;padding:12px;background:#071522}
+#change hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+#change label{min-width:0;max-width:100%}

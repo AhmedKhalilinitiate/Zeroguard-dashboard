@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZeroGuard Network Lab | Simulation workspace</title>
-<link rel="stylesheet" href="lab.css?v=9">
+<link rel="stylesheet" href="lab.css?v=10">
 <script defer src="ethernet.js?v=7"></script>
 <script defer src="convergence.js?v=7"></script>
 <script defer src="services.js?v=7"></script>
@@ -17,7 +17,9 @@
 <script defer src="assurance-ui.js?v=7"></script>
 <script defer src="edge-ui.js?v=7"></script>
 <script defer src="design-ui.js?v=9"></script>
-<script defer src="ui.js?v=9"></script>
+<script defer src="maintenance.js?v=10"></script>
+<script defer src="maintenance-ui.js?v=10"></script>
+<script defer src="ui.js?v=10"></script>
 <script defer src="dual.js?v=8"></script>
 <script defer src="dual-ui.js?v=8"></script>
 </head>
@@ -29,6 +31,7 @@
 </header>
 <main>
  <nav class="toolbar" aria-label="Scenarios">
+  <button id="change-example">OT firewall change</button>
   <button class="primary" id="dual-start">Commission dual stack</button>
   <button id="edge-start">Commission site edge</button>
   <button id="assure-it">Audit IT controls</button>
@@ -180,7 +183,7 @@
      <label>Passive sensor (optional)<select id="design-sensor"></select></label>
     </div>
     <p class="fine">Choose both mirror fields to require selected-path visibility via an active mirror on every required leg. This models frame visibility only. Scores cover saved requirements only.</p>
-    <div class="toolbar"><button id="design-add">Add requirement</button><button class="primary" id="design-run">Run coverage</button><button id="design-save">Export project + evidence</button></div>
+    <div class="toolbar"><button id="design-add">Add requirement</button><button class="primary" id="design-run">Run coverage</button><button id="change-start">Rehearse firewall change</button><button id="design-save">Export project + evidence</button></div>
     <p class="fine">Use Import project under Projects to reopen a bundle and recompute the checks.</p>
     <strong id="design-score" role="status"></strong><p id="design-message" role="status"></p><div id="design-rows"></div>
    </section>
@@ -272,7 +275,28 @@
  <p>Limits include no LAG, IPv6, TCP retransmission or teardown, wire-format service messages, real-time protocol timers, packet capture, vendor CLI or appliance firmware. Use fictional data and independently validate any proposed deployment in an approved lab.</p>
  <p><a href="https://1.ieee802.org/maintenance/p802-1q-rev/">IEEE 802.1Q</a> · <a href="https://www.rfc-editor.org/info/rfc826/">ARP</a> · <a href="https://www.rfc-editor.org/rfc/rfc1122">Host requirements</a> · <a href="https://www.rfc-editor.org/rfc/rfc1812">Routers</a> · <a href="https://www.rfc-editor.org/rfc/rfc9293">TCP</a> · <a href="https://csrc.nist.gov/pubs/sp/800/41/r1/final">Firewall policy</a> · <a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT security</a> · <a href="https://www.nist.gov/cyberframework">NIST CSF</a></p>
  <details><summary>Device roles</summary><p id="catalog"></p></details></section>
-</main><dialog id="dual" aria-labelledby="dual-title">
+</main>
+<dialog id="change" aria-labelledby="change-title">
+ <div class="row"><h2 id="change-title">Firewall change rehearsal</h2><button id="change-close">Close rehearsal</button></div>
+ <p>Use an online firewall with a monitored allow and an explicit denial requirement. All architecture checks must pass. Compare paths during the outage. Verify the recovery before accepting a change.</p>
+ <p class="fine">Isolated copy · fictional Lab-1 → Lab-2 → Lab-3 · one optional outage per session. Closing or resetting discards the rehearsal. Export first to keep the record. Your project stays unchanged.</p>
+ <div class="toolbar"><label>Firewall<select id="change-gate"></select></label><button id="change-checkpoint">Take checkpoint</button><button id="change-reset">Reset rehearsal</button><button id="change-save" disabled>Export change report</button></div>
+ <p id="change-status" role="status"></p><p id="change-error" role="alert"></p>
+ <div id="change-board" hidden>
+  <p id="change-help"></p>
+  <div class="toolbar">
+   <label>Data interface<select id="change-link"></select></label>
+   <label>Fictional revision<select id="change-revision"><option>Lab-2</option><option>Lab-3</option></select></label>
+   <label class="check"><input id="change-consent" type="checkbox"> Simulated window approved</label>
+   <div class="toolbar" id="change-actions"></div>
+  </div>
+  <hr>
+  <label>Compare checkpoint with recorded step<select id="change-step"></select></label>
+  <div id="change-rows"></div>
+  <pre tabindex="0" id="change-trace" hidden aria-label="Recorded exchange replay"></pre>
+ </div>
+</dialog>
+<dialog id="dual" aria-labelledby="dual-title">
  <div class="row"><h2 id="dual-title">Dual-stack commissioning</h2><button id="dual-close">Back to workspace</button></div>
  <p>Allow HTTPS and deny SSH at Gate over both stacks. Inspect a failed exchange, change one setting and run again.</p>
  <div id="dual-path"><strong>Analyst</strong> LAN → <strong>Gate</strong> firewall → <strong>Core</strong> router → <strong>Portal</strong> DMZ</div>
