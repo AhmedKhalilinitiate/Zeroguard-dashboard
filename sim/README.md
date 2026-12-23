@@ -2,6 +2,25 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Architecture coverage for user-built designs
+
+[Open the workspace](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/). Export your draft before switching scenarios. Choose **New resilient topology** or **New Ethernet topology** to wire your own design. Configure endpoint addresses, gateways, routes and zone policy. For passive visibility, add a mirror from an on-path device to an IDS, NDR or TAP role. Use the **Architecture coverage** link in the scenario toolbar.
+
+For a quick walkthrough, choose **Start resilience lab**. Under **Trace a flow** choose hmi → history on HTTPS. In **Architecture coverage** choose Allow and return at edge, with west as mirror source and sensor as destination. Add the requirement, then repeat with SSH and Deny forward. **Run coverage** should show 2/2. Disconnect span and rerun. The gateway checks still pass, but both visibility checks fail. Reconnect and inspect the exchange. Numbers refer to the packet event list for that cold run.
+
+| Capability | Freely editable scope | Evidence and limits |
+| --- | --- | --- |
+| Requirements | Projects 3 and 4 support up to 32 saved requirements. Select endpoint IDs, optional interfaces, TCP service or ICMP, allow/deny and intended policy gateway. Add separate rows for additional gates or sensors. | Each row pins source and destination zones. Device or cable removal leaves the requirement available for diagnosis. IDs identify roles in a design. Reusing an ID rebinds it. |
+| Allow | Routing, link and port configuration, ordered zone rules and modeled TCP listeners | Requires delivery, reply and TCP final ACK where applicable. Each required leg needs ingress and matching state or permission at the named gateway. Wildcard permits trigger review. Passing a sampled service does not establish least privilege. |
+| Deny | Default or explicit forward denial at a named policy device | A different blocker, missing route, lost reply or closed listener cannot earn credit. Downstream availability requires its own positive test. |
+| Optional visibility | Active directed whole-device mirror to a powered passive sensor | A selected-path IPv4 frame must reach the mirror source on each required leg. At the originating endpoint the first transmission is used. ARP and off-path flood copies do not count. This derives visibility from frame and attachment evidence. No directional SPAN, alert delivery, log retention or inspection semantics in this check. |
+| Portable evidence | **Export project + evidence** then **Projects, evidence & abstract labs → Import project** | The bundle contains the validated project, requirements, outcomes, paths, packet addresses, matched policies and event references. Import reruns locally and flags different summaries. It cannot authenticate the file or detect edits that leave the summary unchanged. A normal project export includes requirements without verdicts. |
+| Scenario-only behavior | Service commissioning in v5, dedicated assurance in v6, boundary NAT and tunnel drills in v7, standalone dual stack | These exercises have their own configuration and evidence. They do not add general services, IPv6, NAT or a SIEM to user-built v3/v4 coverage. |
+
+Each row uses a new steady-state session with TTL 64, replies enabled, no synthetic marker and no authorization flag. Only the endpoint, interface and service selectors are shared with the flow form. Existing saved acceptance tests stay separate. A blank list has no score. Verify positive and negative probes for every boundary you intend to cover.
+
+Run `node --test tests/sim_design.cjs` and `python3 tests/verify_design.py`. The four-zone fixture in `tests/design_topology.cjs` is built from a blank workspace. A separate Python decision table checks 1,024 combinations of forwarding, denial attribution, mirror visibility and return state.
+
 ## Dual-stack commissioning · standalone exercise
 
 [Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/), select **Commission dual stack** and inspect the first failed exchange. This fixed circuit runs separately from projects 1–7. Closing it preserves the project draft. Reloading discards the exercise settings. Export evidence to keep the applied values and traces. The evidence file is a report and cannot be imported as a project.

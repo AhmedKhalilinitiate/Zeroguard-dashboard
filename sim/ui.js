@@ -75,7 +75,12 @@ function draw(){const selected=panels?.selected();const map=$("map"),by=new Map(
 }
 $("map").onpointermove=e=>{if(!drag)return;const map=$("map"),r=map.getBoundingClientRect(),d=t.devices.find(x=>x.id===drag);if(!d||!r.width||!r.height)return;d.x=Math.round(Math.max(65,Math.min(895,(e.clientX-r.left)/r.width*960)));d.y=Math.round(Math.max(30,Math.min(570,(e.clientY-r.top)/r.height*600)));draw();};
 $("map").onpointerup=$("map").onpointercancel=()=>{if(drag){drag=null;saveDraft();}};
-function render(){edge?.reset();audit?.reset();commission?.reset();resilience?.reset();
+const design=window.ZGDesignUI?.({m,$,get,pick,el,btn,project:()=>t,changed,download,
+ show:(entry,title)=>{
+  resilience?.exit();last={...entry.trace,design:true,stage:title};
+  panels.display(last,entry.tables);renderResults();draw();$("inspector").scrollIntoView?.({block:"start"});
+ }});
+function render(){design?.reset();edge?.reset();audit?.reset();commission?.reset();resilience?.reset();
  for(const id of ["src-rule","dst-rule"])$(id).hidden=t.version<5;
  if(t.version>=5)for(const id of ["rule-src","rule-dst"])pick(id,[["","Any endpoint"],...deviceChoices(t.devices.filter(endpoint))]);
  panels?.reset();draw();$("summary").textContent=t.devices.length+" devices · "+t.links.length+" links";
@@ -176,7 +181,7 @@ $("run-cases").onclick=()=>{resilience?.exit();results=m.acceptance(effective())
 function download(name,payload){const u=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $("save").onclick=()=>download("zeroguard-topology.json",t);
 $("evidence").onclick=()=>{if(results?.length)download("zeroguard-acceptance.json",{model:t.version===7?"ZG v7 network checks · independent cold starts":t.version===6?"ZG v6 network checks · separate from control assurance":t.version===5?"ZG v5 network checks · current DHCP lease":t.version===4?"ZG synthetic resilience v4 · steady state":t.version>=3?"ZG synthetic Ethernet v3 · independent cold starts":t.version>=2?"ZG synthetic IPv4 request/reply v2":"ZG synthetic forward flow v1",generatedAt:new Date().toISOString(),topology:m.copy(t),...(t.version===5?{runtimeInterfaces:effective().devices.find(d=>d.id===t.commission.bindings.client)?.interfaces}:{}),results});};
-$("load").onchange=async e=>{try{const f=e.target.files[0];if(!f||f.size>5*1024*1024)throw Error("Select a JSON project at most 5 MiB.");const project=m.parse(JSON.parse(await f.text()));if(!window.confirm("Replace the workspace with this validated project? Export first to retain it."))return;t=project;changed("Project validated and imported.");if(t.cases.length)loadCase(t.cases[0]);}catch(err){note(err.message);}finally{e.target.value="";}};
+$("load").onchange=async e=>{try{const f=e.target.files[0];if(!f||f.size>5*1024*1024)throw Error("Select a JSON project at most 5 MiB.");const raw=JSON.parse(await f.text()),checked=raw?.format===m.design?.format&&m.design?m.design.replay(raw):null;const project=checked?.project??m.parse(raw);if(!window.confirm("Replace the workspace with this validated project? Export first to retain it."))return;t=project;changed("Project validated and imported.");if(t.cases.length)loadCase(t.cases[0]);if(checked)design.replay(checked);}catch(err){note(err.message);}finally{e.target.value="";}};
 for(const id of ["resilience","resilience-blank","resilience-upgrade"])$(id).onclick=()=>{
  if(!window.confirm("Replace the current draft? Export first to keep it. Resilience projects use a new forwarding model."))return;
  try{
