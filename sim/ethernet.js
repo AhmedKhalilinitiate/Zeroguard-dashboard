@@ -124,7 +124,7 @@ function simulation(t, by, key = session(), control = null) {
     s.signature = signature;
   }
   const sequence = ++s.sequence % 65536, packets = [];
-  let omitted = 0, onFrame = null;
+  let omitted = 0, onFrame = null, beforeFrame = null;
   function log(action,device,detail,attrs = {}) {
     if (packets.length >= eventLimit) { omitted++; return; }
     const entry={n:packets.length+1,time:s.time,action,device,detail,...attrs};
@@ -167,6 +167,10 @@ function simulation(t, by, key = session(), control = null) {
     }
     function transmit(device,link,vlan,path) {
       const id = other(link,device), peer = by.get(id);
+      if(beforeFrame&&protocol==="IPv4"){
+        const denied=beforeFrame(device,link,packet,direction);
+        if(denied){drop(denied.reason,device,link.id,denied.why,vlan);return;}
+      }
       const tx = end(link,device), rx = end(link,id);
       const tag = tx.mode === "trunk" && tx.native !== vlan ? vlan : null;
       if (!link.up || !peer.online) {
@@ -312,7 +316,7 @@ function simulation(t, by, key = session(), control = null) {
     if(response.reason && (protocol!=="ARP probe" || response.reason!=="neighbor"))log("drop",node.id,response.why,{protocol,link:iface.link});
     return response;
   }
-  return {resolve,log,result,sequence,control,localBroadcast,listen:fn=>{onFrame=fn;}};
+  return {resolve,log,result,sequence,control,localBroadcast,listen:fn=>{onFrame=fn;},guard:fn=>{beforeFrame=fn;}};
 }
 const api = {configure,end,mac,describe,mismatch,session,tables,advance,flush,simulation,MAC_AGE,ARP_AGE};
 if (typeof module === "object" && module.exports) module.exports = api;

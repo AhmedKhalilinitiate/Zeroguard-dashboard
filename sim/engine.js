@@ -3,6 +3,7 @@
 "use strict";
 const eth=typeof module==="object"&&module.exports?require("./ethernet.js"):root.ZGEthernet;
 const convergence=typeof module==="object"&&module.exports?require("./convergence.js"):root.ZGConvergence;
+const edgeModule=typeof module==="object"&&module.exports?require("./edge.js"):root.ZGEdge;
 const assuranceModule=typeof module==="object"&&module.exports?require("./assurance.js"):root.ZGAssurance;
 const serviceModule=typeof module==="object"&&module.exports?require("./services.js"):root.ZGServices;
 const roles={
@@ -38,7 +39,7 @@ function validateRule(r,version=1){
  if(!r||!["allow","deny"].includes(r.action)||!["any",...zones].includes(r.from)||!["any",...zones].includes(r.to)||!["any",...services].includes(r.service))invalid("Invalid policy rule.");
  const rule={from:r.from,to:r.to,service:r.service,action:r.action};
  for(const key of ["source","destination"])if(r[key]!==undefined){
-  if(![5,6].includes(version)||!idOK(r[key]))invalid("Endpoint policy selectors require a service or assurance project and valid IDs.");
+  if(![5,6,7].includes(version)||!idOK(r[key]))invalid("Endpoint policy selectors require a service, assurance or edge project and valid IDs.");
   rule[key]=r[key];
  }
  return rule;
@@ -67,9 +68,10 @@ function addLink(t,l){
  t.links.push(link);
 }
 function parse(raw){
- if(!raw||![1,2,3,4,5,6].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
+ if(!raw||![1,2,3,4,5,6,7].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
  const t=blank(raw.version>=4?"resilience":raw.version===3?"ethernet":raw.version===2?"ipv4":"abstract");
  if(raw.version>=5)t.version=raw.version;
+ if(raw.version!==7&&raw.edge!==undefined)invalid("Boundary settings require an edge project.");
  if(raw.version!==6&&raw.assurance!==undefined)invalid("Assurance settings require a v6 project.");
  if(raw.version!==5&&raw.commission!==undefined)invalid("Service configuration requires a commissioning project.");
  raw.devices.forEach(d=>{
@@ -99,7 +101,8 @@ function parse(raw){
   for(const d of t.devices)for(const rule of d.rules)for(const id of [rule.source,rule.destination])
    if(id&&!t.devices.some(endpoint=>endpoint.id===id&&isEndpoint(endpoint)))invalid("Unknown policy endpoint.");
   if(t.version===5)t.commission=api.lab.validate(t,raw.commission);
-  else t.assurance=api.assurance.validate(t,raw.assurance);
+  else if(t.version===6)t.assurance=api.assurance.validate(t,raw.assurance);
+  else t.edge=api.edge.validate(raw.edge);
  }
  return t;
 }
@@ -107,6 +110,7 @@ function addCase(t,c){
  const source=t.devices.find(d=>d.id===c?.from&&isEndpoint(d)),target=t.devices.find(d=>d.id===c?.to&&isEndpoint(d));
  const reasons=routedMode(t)?["delivered","policy","offline","control","design","address","neighbor","route","return","loop"]:["delivered","policy","offline","path","control","design"];
  if(t.version>=3)reasons.push("ttl","refused");
+ if(t.version===7)reasons.push("translation","tunnel");
  if(!c||!source||!target||source===target||!services.includes(c.service)||!reasons.includes(c.want)||t.cases.length>=100)invalid("Invalid test case.");
  const result={from:c.from,to:c.to,service:c.service,want:c.want,marker:flag(c.marker,false,"marker"),authorized:flag(c.authorized,false,"authorized")};
  flag(c.reply,true,"reply");
@@ -191,6 +195,7 @@ function run(t,c,session,control=t.version>=4?controlPlane(t):null,application=n
  if(t.version<3)return withTelemetry(t,routedMode(t)?traceIPv4(t,c):trace(t,c));
  ttlValue(c.ttl);
  const lan=eth.simulation(t,new Map(t.devices.map(d=>[d.id,d])),session,control);
+ if(t.version===7)api.edge.attach(t,c,lan,session);
  const result=traceIPv4(t,c,lan,application);
  if(t.version===6)return {...result,...lan.result(),telemetry:[]};
  return withTelemetry(t,{...result,...lan.result()});
@@ -403,7 +408,9 @@ function traceIPv4(t,c,lan,application){
  function walk(origin,target,startIface,destIface,direction,payload){
   const res=empty(),visits=new Set(),from=origin.zone,to=target.zone,isReply=direction==="reply"||direction==="response";
   let current=origin,inbound=null,iface=startIface;
-  const packet=segment(direction,payload);
+  let packet=segment(direction,payload);
+  const leg=lan?.boundary?.leg(packet,direction,isReply);
+  if(leg)packet=leg.packet;
   if(isReply)confirmed.clear();
   let ttl=c.ttl??64;
   const event=(device,action,detail,fields={})=>{
@@ -437,7 +444,7 @@ function traceIPv4(t,c,lan,application){
     }else{
      const rule=dev.rules.find(r=>(!r.source||r.source===origin.id)&&(!r.destination||r.destination===target.id)&&(r.from==="any"||r.from===from)&&(r.to==="any"||r.to===to)&&(r.service==="any"||r.service===c.service));
      const allowed=rule?.action==="allow";
-     event(dev.id,allowed?"allow":"deny",rule?"First matching ordered zone policy · rule "+(dev.rules.indexOf(rule)+1):"Default deny",t.version===6&&rule?{matchedRule:{...rule}}:{});
+     event(dev.id,allowed?"allow":"deny",rule?"First matching ordered zone policy · rule "+(dev.rules.indexOf(rule)+1):"Default deny",t.version>=6&&rule?{matchedRule:{...rule}}:{});
      if(!allowed)return {reason:"policy",why:dev.label+": default or explicit deny."};
      states.add(key);res.boundaries++;
     }
@@ -459,15 +466,22 @@ function traceIPv4(t,c,lan,application){
   for(let hop=0;hop<64;hop++){
    let route;
    if(current===origin){
-    const direct=onLink(ipNumber(iface.ip),ipNumber(destIface.ip),iface.prefix),gateway=iface.gateway;
+    const destination=packet.destinationIP??destIface.ip;
+    const direct=onLink(ipNumber(iface.ip),ipNumber(destination),iface.prefix),gateway=iface.gateway;
     if(!direct&&!gateway)return finish("route",origin.label+": destination is off-link and no default gateway is configured.");
-    route={network:direct?ipText(net(ipNumber(iface.ip),iface.prefix)):"0.0.0.0",prefix:direct?iface.prefix:0,nextHop:direct?destIface.ip:gateway,link:iface.link,type:direct?"connected":"gateway"};
+    route={network:direct?ipText(net(ipNumber(iface.ip),iface.prefix)):"0.0.0.0",prefix:direct?iface.prefix:0,nextHop:direct?destination:gateway,link:iface.link,type:direct?"connected":"gateway"};
    }else{
     if(visits.has(current.id))return finish("loop",current.label+": forwarding loop detected.");
     visits.add(current.id);
     if(lan&&--ttl===0)return finish("ttl",current.label+": IPv4 TTL expired before forwarding.");
 
-    const selected=selectRoute(t,current,destIface.ip,lan?.control);
+    if(leg){
+     const fault=leg.enter(current,inbound,event);
+     if(fault)return finish(fault.reason,fault.why);
+     packet=leg.packet;
+    }
+    const selected=selectRoute(t,current,packet.destinationIP??destIface.ip,lan?.control);
+    if(leg&&!selected.error)leg.track(current,selected,event);
     if(selected.error)return finish("route",selected.error);
     ({route,iface}=selected);
     const out=dataCable(t,iface.link);
@@ -475,6 +489,11 @@ function traceIPv4(t,c,lan,application){
     routeDecisions.push({direction,device:current.id,ingress:inbound.id,egress:out.id,prefix:route.network+"/"+route.prefix,type:route.type,nextHop:route.nextHop,...(route.metric?{metric:route.metric,origin:route.origin}:{})});
     res.steps.push(current.label+" selects "+route.network+"/"+route.prefix+" ("+route.type+") via "+route.nextHop+" on "+out.id);
     const denied=apply(current,inbound,out);if(denied)return finish(denied.reason,denied.why);
+    if(leg){
+     const fault=leg.leave(current,out,route,iface,event);
+     if(fault)return finish(fault.reason,fault.why);
+     packet=leg.packet;
+    }
    }
    if(current===origin){routeDecisions.push({direction,device:current.id,ingress:null,egress:iface.link,prefix:route.network+"/"+route.prefix,type:route.type,nextHop:route.nextHop});res.steps.push(origin.label+" selects "+route.type+" neighbor "+route.nextHop);}
    if(!distinctOnLinkNeighbor(iface,route.nextHop))
@@ -495,6 +514,10 @@ function traceIPv4(t,c,lan,application){
    }
    inbound=match.ingress;current=match.d;
    if(current===target&&match.iface.link===destIface.link){
+    if(leg){
+     const fault=leg.arrive(destIface,event);
+     if(fault)return finish(fault.reason,fault.why);
+    }
     if(lan&&isReply&&confirmed.size!==states.size)
      return finish("design","Reply missed a forward firewall. Symmetric inspection was not verified.");
     if(from!==to&&!res.boundaries)return finish("design","Cross-zone "+direction+" lacks a modeled policy boundary; design evidence only.");
@@ -588,7 +611,7 @@ function ttlValue(value=64){
  return value;
 }
 const tcpPorts=Object.freeze({"HTTP":80,"HTTPS":443,"SSH":22,"RDP":3389,"Modbus TCP":502,"OPC UA":4840,"MQTT":1883});
-const actions=["allow","deny","blocked","contained","observed","alert","review","prune","drop","arp-failed","arp-reply","conflict","unicast","flood","refused","ttl","delivered","copied"];
+const actions=["allow","deny","blocked","contained","observed","alert","review","prune","drop","arp-failed","arp-reply","conflict","unicast","flood","refused","ttl","delivered","copied","snat","dnat","encapsulate","decapsulate","discard","failover"];
 function closedList(list){
  if(!Array.isArray(list)||new Set(list).size!==list.length||list.some(s=>typeof s!=="string"||!Object.hasOwn(tcpPorts,s)))invalid("Choose distinct modeled TCP services.");
  return [...list];
@@ -761,6 +784,7 @@ function drill(project,id,index=0){
  return {link:id,index,stages,guards,pass:faults.length===0,faults};
 }
 const api={resiliencePreset,drill,toResilience,setPriority,setConvergence,controlPlane,eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
+if(edgeModule)api.edge=edgeModule({m:api,ipNumber,unicast,net});
 if(assuranceModule)api.assurance=assuranceModule(api);
 if(serviceModule)api.lab=serviceModule({m:api,ipNumber,ipText,net,unicast,usable,idOK});
 if(typeof module==="object"&&module.exports)module.exports=api;else root.ZGSim=api;

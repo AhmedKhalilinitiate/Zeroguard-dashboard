@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZeroGuard Network Lab | Simulation workspace</title>
-<link rel="stylesheet" href="lab.css?v=6">
-<script defer src="ethernet.js?v=6"></script>
-<script defer src="convergence.js?v=6"></script>
-<script defer src="services.js?v=6"></script>
-<script defer src="assurance.js?v=6"></script>
-<script defer src="engine.js?v=6"></script>
-<script defer src="panels.js?v=6"></script>
-<script defer src="resilience-ui.js?v=6"></script>
-<script defer src="service-ui.js?v=6"></script>
-<script defer src="assurance-ui.js?v=6"></script>
-<script defer src="ui.js?v=6"></script>
+<link rel="stylesheet" href="lab.css?v=7">
+<script defer src="ethernet.js?v=7"></script>
+<script defer src="convergence.js?v=7"></script>
+<script defer src="services.js?v=7"></script>
+<script defer src="assurance.js?v=7"></script>
+<script defer src="edge.js?v=7"></script>
+<script defer src="engine.js?v=7"></script>
+<script defer src="panels.js?v=7"></script>
+<script defer src="resilience-ui.js?v=7"></script>
+<script defer src="service-ui.js?v=7"></script>
+<script defer src="assurance-ui.js?v=7"></script>
+<script defer src="edge-ui.js?v=7"></script>
+<script defer src="ui.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -23,8 +25,9 @@
 </header>
 <main>
  <nav class="toolbar" aria-label="Scenarios">
-  <button class="primary" id="assure-it">Audit IT controls</button>
-  <button class="primary" id="assure-ot">Audit OT controls</button>
+  <button class="primary" id="edge-start">Commission site edge</button>
+  <button id="assure-it">Audit IT controls</button>
+  <button id="assure-ot">Audit OT controls</button>
   <button id="commission-it">Commission IT portal</button>
   <button id="commission-ot">Commission OT historian</button>
   <button id="resilience">Start resilience lab</button>
@@ -46,6 +49,14 @@
     <p class="fine">Solid data · dashed mirror · dotted telemetry · <b class="amber">forward</b> · <b class="cyan">reply only</b> · <b class="mint">selected event</b>. <span id="res-key" hidden><b class="lilac">Violet</b> marks a non-forwarding switch port on the selected VLAN. Red marks an outage.</span> Drag nodes to reposition. Use Fit for an overview or zoom for port labels.</p>
     <nav class="toolbar jump" aria-label="Configure"><a href="#equipment">Devices</a><a href="#wiring">Connections</a><a id="jump-ports" href="#ports">Switch ports</a><a id="jump-ip" href="#ip-config">IPv4 &amp; routes</a><a href="#security">Security policy</a></nav>
    </section>
+   <section id="edge-board" hidden>
+    <div class="row"><h2>PAT bindings</h2><span class="fine">Shared outbound exercise</span></div>
+    <div id="edge-table" class="scroll"></div>
+    <h3>Protected path and denial evidence</h3>
+    <p class="fine">Select a stage or denial for its trace. WAN counts cover the analyst’s historian exchange. Zero exposed frames alone cannot earn a pass.</p>
+    <div id="edge-paths" class="scroll"></div>
+    <p class="fine">Peer, Direct and Lateral test the other client, direct enterprise access to the OT cell, and access from the plant DMZ to the cell.</p>
+   </section>
    <section id="audit-ledger" hidden>
     <div class="row"><h2>Collector records</h2><strong id="audit-received"></strong></div>
     <p class="fine">A logical feed carries local events to the manager. Select a forwarded record to trace its separate UDP/514 path to the collector. Times are source seconds from the start of this synthetic run.</p>
@@ -54,11 +65,11 @@
     <p id="audit-incident"></p>
    </section>
    <section id="inspector" hidden>
-    <div class="row"><h2>Packet events</h2><a id="back-to-audit" href="#audit" hidden>Back to audit ↑</a><a id="back-to-services" href="#commissioning" hidden>Back to checks ↑</a><span id="event-count"></span></div>
+    <div class="row"><h2>Packet events</h2><a id="back-to-edge" href="#edge-lab" hidden>Back to edge ↑</a><a id="back-to-audit" href="#audit" hidden>Back to audit ↑</a><a id="back-to-services" href="#commissioning" hidden>Back to checks ↑</a><span id="event-count"></span></div>
     <p class="fine" id="trace-hint">Trace a flow to inspect each frame. Select an event to highlight the device or cable above.</p>
     <div id="event-tools" hidden>
      <div class="toolbar"><button id="previous">← Previous</button><button id="next">Next →</button>
-      <label>Show<select id="filter"><option value="all">All events</option><option value="application">Service messages</option><option value="frame">Frames</option><option value="arp">ARP</option><option value="decision">Forwarding</option><option value="security">Security &amp; drops</option></select></label>
+      <label>Show<select id="filter"><option value="all">All events</option><option value="application">Service messages</option><option value="boundary" id="edge-filter" hidden>Edge decisions</option><option value="frame">Frames</option><option value="arp">ARP</option><option value="decision">Forwarding</option><option value="security">Security &amp; drops</option></select></label>
       <button id="overview">Full path</button>
      </div>
      <div id="packet" role="status"></div>
@@ -67,6 +78,24 @@
    </section>
   </div>
   <div class="column">
+   <section id="edge-lab" hidden>
+    <div class="row"><h2>Site edge commissioning</h2><strong id="edge-score" role="status"></strong></div>
+    <p id="edge-task">Get both clients online. Restore private historian access during a primary outage. Keep the OT cell isolated and prevent plaintext fallback.</p>
+    <div class="toolbar"><button class="primary" id="edge-run">Run checks</button><button id="edge-edit">Edge settings</button><button id="edge-export" disabled>Export run</button></div>
+    <div id="edge-checks"></div>
+    <div id="edge-output" hidden>
+     <strong id="edge-verdict"></strong><p id="edge-reason" role="status"></p>
+     <div class="toolbar jump"><a id="edge-trace" href="#inspector">Packet events ↓</a><a href="#edge-board">Bindings &amp; stages ↓</a></div>
+    </div>
+    <details id="edge-settings"><summary>Translation and private paths</summary>
+     <form id="edge-form" novalidate>
+      <div id="edge-fields"></div><p id="edge-error" role="status"></p>
+      <div class="toolbar"><button class="primary" id="edge-apply">Apply &amp; run</button><button id="edge-revert" type="button">Discard edits</button></div>
+     </form>
+    </details>
+    <div class="toolbar jump"><a href="#ip-config">Routes and gateways</a><a href="#security">Boundary rules</a><a href="#wiring">Circuit cables</a></div>
+    <p class="fine">Synthetic tunnel envelopes carry no inner service fields on WAN frames. No encryption, peer negotiation or real VPN traffic.</p>
+   </section>
    <section id="audit" hidden>
     <div class="row"><h2 id="audit-title">Architecture assurance</h2><strong id="audit-score" role="status"></strong></div>
     <p id="audit-task"></p>
@@ -211,7 +240,7 @@
  <div class="toolbar" id="service-list"></div><button>Apply listeners</button></form>
  <p id="listener-status" class="fine" role="status"></p>
  </section>
- <section id="security"><h2>Security policy</h2><form id="policy-form" class="line"><label>Device<select id="policy-device"></select></label><label>Source endpoint zone<select id="rule-from"></select></label><label>Destination endpoint zone<select id="rule-to"></select></label><label>Service<select id="rule-service"></select></label><label id="src-rule" hidden>Source device<select id="rule-src"></select></label><label id="dst-rule" hidden>Destination device<select id="rule-dst"></select></label><label>Action<select id="rule-action"><option>allow</option><option>deny</option></select></label><button>Append rule</button></form><div id="rules"></div><p class="fine">First matching rule wins. Routed security gateways default deny; ordinary routers do not enforce filtering. Rules match endpoint zones. Service and assurance projects can also match source and destination device IDs. The separate design gate flags cross-endpoint-zone flows without any modeled policy gateway; it does not validate every conduit.</p></section>
+ <section id="security"><h2>Security policy</h2><form id="policy-form" class="line"><label>Device<select id="policy-device"></select></label><label>Source endpoint zone<select id="rule-from"></select></label><label>Destination endpoint zone<select id="rule-to"></select></label><label>Service<select id="rule-service"></select></label><label id="src-rule" hidden>Source device<select id="rule-src"></select></label><label id="dst-rule" hidden>Destination device<select id="rule-dst"></select></label><label>Action<select id="rule-action"><option>allow</option><option>deny</option></select></label><button>Append rule</button></form><div id="rules"></div><p class="fine">First matching rule wins. Routed security gateways default deny; ordinary routers do not enforce filtering. Rules match endpoint zones. Service, assurance and edge projects can also match source and destination device IDs. The separate design gate flags cross-endpoint-zone flows without any modeled policy gateway; it does not validate every conduit.</p></section>
 
  <section id="scope"><h2>Scope and standards evidence</h2>
  <p>This is a fictional training model. Acceptance results describe these exercises only. Use <a href="../standards-coverage.html">Standards Coverage</a> for broader assessment. No result certifies compliance.</p>
@@ -219,6 +248,7 @@
  <p>Resilience v4 adds a per-VLAN switch tree and single-domain link-state path calculation. It uses staged snapshots and explicit route advertisements. No BPDU exchange, OSPF packets, convergence timers or vendor protocol implementation. See <a href="https://1.ieee802.org/maintenance/p802-1q-rev/">IEEE 802.1Q</a> and <a href="https://www.rfc-editor.org/rfc/rfc2328">RFC 2328</a>.</p>
  <p>Commissioning v5 adds one synthetic DHCP client, DNS A records, NTP, HTTP, HTTPS trust decisions and collector-side UDP syslog receipts. The isolated OT exercise reads a fixed fictional value. No process writes. TLS checks compare a name, a CA label and dates. No cryptography. Service time advances by one second per run. Packet tables use a separate tick per traced exchange. Only the project configuration persists.</p>
  <p>Architecture assurance v6 grades named endpoints, a specific firewall and IPS, actual synthetic frame visibility, local agent health and collector evidence. The OT exercise keeps endpoint responses advisory. Reporting attachments and content updates are logical models. The manager-to-SIEM path uses simulated UDP. No real threats, device access, decryption or security products.</p>
+ <p>Edge v7 adds a routed static public alias, a finite TCP PAT pool and two synthetic site circuits. Forward and reverse state are traced. Failover uses tracked transport availability on cold snapshots. Tunnel states and selectors are teaching inputs. No IPsec, key handling, general dynamic address pools or live session migration. See <a href="https://www.rfc-editor.org/rfc/rfc3022">RFC 3022</a> and <a href="https://www.rfc-editor.org/rfc/rfc4301">RFC 4301</a>.</p>
  <p>Limits include no LAG, IPv6, TCP retransmission or teardown, wire-format service messages, real-time protocol timers, packet capture, vendor CLI or appliance firmware. Use fictional data and independently validate any proposed deployment in an approved lab.</p>
  <p><a href="https://1.ieee802.org/maintenance/p802-1q-rev/">IEEE 802.1Q</a> · <a href="https://www.rfc-editor.org/info/rfc826/">ARP</a> · <a href="https://www.rfc-editor.org/rfc/rfc1122">Host requirements</a> · <a href="https://www.rfc-editor.org/rfc/rfc1812">Routers</a> · <a href="https://www.rfc-editor.org/rfc/rfc9293">TCP</a> · <a href="https://csrc.nist.gov/pubs/sp/800/41/r1/final">Firewall policy</a> · <a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT security</a> · <a href="https://www.nist.gov/cyberframework">NIST CSF</a></p>
  <details><summary>Device roles</summary><p id="catalog"></p></details></section>

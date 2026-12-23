@@ -31,9 +31,19 @@ const audit=window.ZGAssuranceUI?.({m,$,get,el,btn,project:()=>t,changed,downloa
   last=entry?{...entry.trace,assurance:true,query:entry.trace,stage:title}:null;
   panels.display(last,entry?.tables);renderResults();
  }});
+const edge=window.ZGEdgeUI?.({m,$,get,el,btn,project:()=>t,changed,download,
+ open:project=>{
+  t=project;changed("Select a failed check and inspect its edge decisions. Changes stay in your local draft.");
+  loadCase(t.cases[0]);
+ },
+ show:(entry,title)=>{
+  resilience?.exit();
+  last=entry?{...entry.trace,edge:true,query:entry.trace,stage:title,cuts:entry.cuts}:null;
+  panels.display(last,entry?.tables);renderResults();
+ }});
 const resilience=window.ZGResilienceUI?.({m,$,get,el,btn,pick,project:()=>t,effective,changed,draw,download,
  show:(trace,name,tables)=>{
-  commission?.deselect();audit?.deselect();last=trace?{...trace,query:trace,stage:name}:null;
+  commission?.deselect();audit?.deselect();edge?.deselect();last=trace?{...trace,query:trace,stage:name}:null;
   panels.display(last,tables);renderResults();
  }});
 function saveDraft(){try{localStorage.setItem("zg-workspace-v1",JSON.stringify(t));}catch{}}
@@ -47,7 +57,7 @@ $("fit").onclick=()=>zoom(0);
 $("zoom-in").onclick=()=>zoom(200);
 $("zoom-out").onclick=()=>zoom(-200);
 function draw(){const selected=panels?.selected();const map=$("map"),by=new Map(t.devices.map(d=>[d.id,d]));map.replaceChildren();
- for(const l of t.links){const a=by.get(l.a),b=by.get(l.b),status=resilience?.line(l);
+ for(const l of t.links){const a=by.get(l.a),b=by.get(l.b),status=last?.cuts?.includes(l.id)?"down":resilience?.line(l);
  const curve=t.version===6&&l.kind==="telemetry"&&t.links.some(k=>k.kind==="data"&&[k.a,k.b].includes(l.a)&&[k.a,k.b].includes(l.b));
  map.append(sv(curve?"path":"line",{...(curve?{d:"M"+a.x+" "+a.y+" Q"+((a.x+b.x)/2+120)+" "+((a.y+b.y)/2)+" "+b.x+" "+b.y,fill:"none"}:{}),x1:a.x,y1:a.y,x2:b.x,y2:b.y,"data-link":l.id,stroke:selected?.link===l.id?"#6bfad3":!l.up||!a.online||!b.online||status==="down"?"#fa777e":status==="blocked"?"#c6a4ff":last?.traversedLinks.includes(l.id)?"#ffcd77":last?.returnLinks?.includes(l.id)?"#79e2f5":"#66899c","stroke-width":selected?.link===l.id?7:l.kind==="data"?3:2,"stroke-dasharray":l.kind==="mirror"?"8 5":l.kind==="telemetry"?"2 5":"none"}));}
  if(t.version>=3&&t.links.length<=24){
@@ -65,7 +75,7 @@ function draw(){const selected=panels?.selected();const map=$("map"),by=new Map(
 }
 $("map").onpointermove=e=>{if(!drag)return;const map=$("map"),r=map.getBoundingClientRect(),d=t.devices.find(x=>x.id===drag);if(!d||!r.width||!r.height)return;d.x=Math.round(Math.max(65,Math.min(895,(e.clientX-r.left)/r.width*960)));d.y=Math.round(Math.max(30,Math.min(570,(e.clientY-r.top)/r.height*600)));draw();};
 $("map").onpointerup=$("map").onpointercancel=()=>{if(drag){drag=null;saveDraft();}};
-function render(){audit?.reset();commission?.reset();resilience?.reset();
+function render(){edge?.reset();audit?.reset();commission?.reset();resilience?.reset();
  for(const id of ["src-rule","dst-rule"])$(id).hidden=t.version<5;
  if(t.version>=5)for(const id of ["rule-src","rule-dst"])pick(id,[["","Any endpoint"],...deviceChoices(t.devices.filter(endpoint))]);
  panels?.reset();draw();$("summary").textContent=t.devices.length+" devices · "+t.links.length+" links";
@@ -134,11 +144,12 @@ function renderIP(){
  $("jump-ip").hidden=!ipv4;
  $("vlan-caption").textContent=t.version>=3?"Initial bridge access VLAN":"VLAN";
  $("suite-help").textContent=t.version>=3?"Cold start for each test. Use Load to replay a case in the interactive session.":"Save expected outcomes to test the design after edits.";
+ if(t.version===7)$("suite-help").textContent="Each saved test starts cold. Use Site edge commissioning to test shared PAT capacity, full protected exchanges, outages and recovery.";
  if(t.version===6)$("suite-help").textContent="These network tests cover paths and named decisions. Run audit separately to check visibility, updates, reporting and correlation.";
  if(t.version===5)$("suite-help").textContent="Network checks use the current DHCP lease. Run commissioning first. Trace a flow checks transport only.";
- $("model-mode").textContent=t.version===6?"Assurance v6 · "+t.assurance.site+" · Packet and control evidence":t.version===5?"Services v5 · "+t.commission.site+" · "+t.commission.name+" · Local simulation":t.version===4?"Resilience v4 · Per-VLAN spanning tree and single-domain link-state routing.":t.version>=3?"Ethernet v3 · Access and trunk ports, MAC learning, ARP and routed IPv4.":ipv4?"Routed IPv4 project · per-cable-end interfaces, connected/static routes and separate reply checks.":"Abstract project · graph-only forward tracing; use a Routed example or New IPv4 topology to validate addressing and return paths.";
+ $("model-mode").textContent=t.version===7?"Edge v7 · Enterprise, DMZ and plant · Offline boundary simulation":t.version===6?"Assurance v6 · "+t.assurance.site+" · Packet and control evidence":t.version===5?"Services v5 · "+t.commission.site+" · "+t.commission.name+" · Local simulation":t.version===4?"Resilience v4 · Per-VLAN spanning tree and single-domain link-state routing.":t.version>=3?"Ethernet v3 · Access and trunk ports, MAC learning, ARP and routed IPv4.":ipv4?"Routed IPv4 project · per-cable-end interfaces, connected/static routes and separate reply checks.":"Abstract project · graph-only forward tracing; use a Routed example or New IPv4 topology to validate addressing and return paths.";
  $("ip-config").hidden=$("ip-flow").hidden=!ipv4;$("legacy-vlan").hidden=ipv4;$("device-vlan").disabled=ipv4;
- pick("want",choices(ipv4?["delivered","policy","control","offline","design","address","neighbor","route","return","loop",...(t.version>=3?["ttl","refused"]:[])]:["delivered","policy","control","path","offline","design"]));
+ pick("want",choices(ipv4?["delivered","policy","control","offline","design","address","neighbor","route","return","loop",...(t.version>=3?["ttl","refused"]:[]),...(t.version===7?["translation","tunnel"]:[])]:["delivered","policy","control","path","offline","design"]));
  if(!ipv4)return;
  pick("ip-device",deviceChoices(t.devices.filter(addressable)));syncPorts();
  pick("route-device",deviceChoices(t.devices.filter(router)));syncRoute();syncFlow();
@@ -159,12 +170,12 @@ form("interface-form",()=>{m.setInterface(t,get("ip-device"),get("ip-link"),{ip:
 form("route-form",()=>{m.addRoute(t,get("route-device"),{network:get("route-network"),prefix:get("route-prefix"),nextHop:get("route-next-hop"),link:get("route-link")});changed("Static route added.");});
 
 const flow=()=>({from:get("from"),to:get("to"),service:get("service"),marker:$("marker").checked,authorized:$("authorized").checked,want:get("want"),...(t.version>=3?{ttl:Number(get("ttl")),...panels.expectation()}:{}),...(t.version>=2?{sourceInterface:get("source-interface"),targetInterface:get("target-interface"),reply:$("reply").checked}:{})});
-form("flow-form",()=>{resilience?.exit();commission?.deselect();audit?.deselect();const c=flow();last={...m.run(effective(),c,panels?.session()),query:c};if(t.version>=3)panels.display(last);draw();renderResults();});
+form("flow-form",()=>{resilience?.exit();commission?.deselect();audit?.deselect();edge?.deselect();const c=flow();last={...m.run(effective(),c,panels?.session()),query:c};if(t.version>=3)panels.display(last);draw();renderResults();});
 $("add-case").onclick=()=>{try{m.addCase(t,flow());changed("Acceptance test saved.");}catch(e){note(e.message);}};
 $("run-cases").onclick=()=>{resilience?.exit();results=m.acceptance(effective());renderResults();note(results.length?"Acceptance suite completed.":"Add at least one expected flow before evaluating.");};
 function download(name,payload){const u=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $("save").onclick=()=>download("zeroguard-topology.json",t);
-$("evidence").onclick=()=>{if(results?.length)download("zeroguard-acceptance.json",{model:t.version===6?"ZG v6 network checks · separate from control assurance":t.version===5?"ZG v5 network checks · current DHCP lease":t.version===4?"ZG synthetic resilience v4 · steady state":t.version>=3?"ZG synthetic Ethernet v3 · independent cold starts":t.version>=2?"ZG synthetic IPv4 request/reply v2":"ZG synthetic forward flow v1",generatedAt:new Date().toISOString(),topology:m.copy(t),...(t.version===5?{runtimeInterfaces:effective().devices.find(d=>d.id===t.commission.bindings.client)?.interfaces}:{}),results});};
+$("evidence").onclick=()=>{if(results?.length)download("zeroguard-acceptance.json",{model:t.version===7?"ZG v7 network checks · independent cold starts":t.version===6?"ZG v6 network checks · separate from control assurance":t.version===5?"ZG v5 network checks · current DHCP lease":t.version===4?"ZG synthetic resilience v4 · steady state":t.version>=3?"ZG synthetic Ethernet v3 · independent cold starts":t.version>=2?"ZG synthetic IPv4 request/reply v2":"ZG synthetic forward flow v1",generatedAt:new Date().toISOString(),topology:m.copy(t),...(t.version===5?{runtimeInterfaces:effective().devices.find(d=>d.id===t.commission.bindings.client)?.interfaces}:{}),results});};
 $("load").onchange=async e=>{try{const f=e.target.files[0];if(!f||f.size>5*1024*1024)throw Error("Select a JSON project at most 5 MiB.");const project=m.parse(JSON.parse(await f.text()));if(!window.confirm("Replace the workspace with this validated project? Export first to retain it."))return;t=project;changed("Project validated and imported.");if(t.cases.length)loadCase(t.cases[0]);}catch(err){note(err.message);}finally{e.target.value="";}};
 for(const id of ["resilience","resilience-blank","resilience-upgrade"])$(id).onclick=()=>{
  if(!window.confirm("Replace the current draft? Export first to keep it. Resilience projects use a new forwarding model."))return;

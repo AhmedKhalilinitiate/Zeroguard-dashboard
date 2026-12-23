@@ -17,7 +17,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
  function showTables(){
   const {time,mac,arp}=snapshot||eth.tables(session);
   $("clock").textContent=(snapshot?"Snapshot ":"Lab time ")+time+" s";
-  $("table-mode").textContent=snapshot?(trace.assurance?"Audit snapshot · ":trace.commission?"Service snapshot · ":"Drill snapshot · ")+trace.stage+" · "+time+" s":"Learned state";
+  $("table-mode").textContent=snapshot?(trace.edge?"Edge snapshot · ":trace.assurance?"Audit snapshot · ":trace.commission?"Service snapshot · ":"Drill snapshot · ")+trace.stage+" · "+time+" s":"Learned state";
   $("table-controls").hidden=$("memory-guide").hidden=$("age-result").hidden=!!snapshot;
   $("totals").textContent=mac.length+" MAC · "+arp.length+" ARP";
   table("mac-table",["Bridge","VLAN","MAC","Port","Left"],mac.map(r=>[r.device,r.vlan,r.mac,r.link,r.remaining+" s"]));
@@ -96,6 +96,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
  };
  function matches(e){
   switch(get("filter")){
+   case "boundary":return ["snat","dnat","encapsulate","decapsulate","failover","discard","allow","deny","translation","tunnel","return"].includes(e.action);
    case "application":return ["application","dhcp"].includes(e.action)||e.action==="route"&&e.message;
    case "frame":return e.action==="frame";
    case "arp":return e.action.startsWith("arp-")||e.protocol?.startsWith("ARP");
@@ -119,7 +120,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
     list.scrollTop=row.offsetTop;
    box.replaceChildren(el("strong","#"+e.n+" · "+e.device+" · "+e.action+" · "+e.detail));
    const fields=[
-    e.direction,e.protocol,e.message,e.xid&&'xid '+e.xid,e.offeredIP&&'offer '+e.offeredIP+'/'+e.prefix,e.requestedIP&&'request '+e.requestedIP,e.gateway&&'router '+e.gateway,e.resolver&&'DNS '+e.resolver,e.seconds&&'lease '+e.seconds+' s',e.link&&"port "+e.link,e.vlan&&"VLAN "+e.vlan,
+    e.direction,e.protocol,e.circuit,e.message,e.xid&&'xid '+e.xid,e.offeredIP&&'offer '+e.offeredIP+'/'+e.prefix,e.requestedIP&&'request '+e.requestedIP,e.gateway&&'router '+e.gateway,e.resolver&&'DNS '+e.resolver,e.seconds&&'lease '+e.seconds+' s',e.link&&"port "+e.link,e.vlan&&"VLAN "+e.vlan,
     e.src&&e.dst&&e.src+" → "+e.dst,
     e.senderIP&&e.senderIP+" → "+e.targetIP,
     e.sourceIP&&e.sourceIP+" → "+e.destinationIP,e.ttl&&"TTL "+e.ttl,
@@ -139,7 +140,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
   $("event-count").textContent=trace?filtered.length+" of "+events.length+" · t="+trace.clock+" s"+(trace.omitted?" · "+trace.omitted+" more omitted":""):"";
   $("timeline").replaceChildren(...filtered.map((e,i)=>{
    const b=btn("",()=>select(i));
-   b.append(el("span","#"+e.n),el("strong",e.action),el("span",e.device+" · "+[e.protocol,e.flags,e.message,e.detail].filter(Boolean).join(" · ")));
+   b.append(el("span","#"+e.n),el("strong",e.action),el("span",e.device+" · "+[e.protocol,e.circuit,e.transport==="Tunnel"&&"Tunnel",e.flags,e.message,e.detail].filter(Boolean).join(" · ")));
    return b;
   }));
   select(-1);
@@ -195,7 +196,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
    const devices=project().devices;
    pick("listener-device",devices.filter(d=>d.closedServices).map(d=>[d.id,d.label]));
    syncListeners();
-   pick("expect-action",[["","Outcome only"],...m.actions.filter(v=>v!=="copied"||project().version===6).map(v=>[v,v])]);
+   pick("expect-action",[["","Outcome only"],...m.actions.filter(v=>v==="copied"?project().version===6:!["snat","dnat","encapsulate","decapsulate","failover","discard"].includes(v)||project().version===7).map(v=>[v,v])]);
    pick("expect-device",devices.map(d=>[d.id,d.id+" · "+d.label]));
    setExpectation();
    showPorts();showTables();showEvents();

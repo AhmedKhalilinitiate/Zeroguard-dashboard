@@ -175,3 +175,23 @@ th{position:sticky;top:0;background:#0d1b2b;color:var(--muted)}
 #objectives button{margin:4px 5px 0 0}
 #objectives p{color:var(--muted);margin:10px 0 0}
 @media(max-width:900px){#audit-ledger{order:1}}
+
+/* Edge commissioning */
+#edge-lab{border-color:#39786f}
+#edge-lab p{font-size:14px}
+#edge-score{font:12px ui-monospace,monospace}
+#edge-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(183px,100%),1fr));gap:5px;margin:12px 0}
+#edge-checks button{display:flex;align-items:center;gap:9px;text-align:left;background:#0b1c2c;border-color:transparent}
+#edge-checks span{color:var(--accent);font:11px ui-monospace,monospace}
+#edge-checks .fail{background:#352b28}
+#edge-checks .fail span,#edge-error{color:#ffd392}
+#edge-checks button[aria-pressed=true],#edge-checks button:hover,#edge-paths button[aria-current]{border-color:var(--accent);background:#17383e}
+#edge-output{border-radius:8px;background:#0b1c2c;padding:12px;font-size:14px}
+#edge-reason{margin:6px 0 10px}
+#edge-paths button{min-height:30px;padding:4px 7px;font-size:12px}
+#edge-board td,#edge-board th{padding:8px;font-size:12px}
+#edge-settings{border-block:1px solid var(--line);margin:12px 0;padding:10px 0}
+#edge-fields fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(157px,100%),1fr));gap:10px;min-width:0;border:1px solid var(--line);margin:12px 0 0;border-radius:8px;font-size:13px}
+#edge-lab .fine{font-size:13px;margin-bottom:0}
+#edge-error{margin:0}
+@media(max-width:900px){#edge-board{order:1}}
