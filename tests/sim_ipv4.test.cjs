@@ -171,3 +171,6 @@ require("./sim_resilience.cjs");
 
 // Service scenarios use the same packet and control-plane CI entry point.
 require("./sim_services.cjs");
+
+// Defensive controls and evidence on the packet engine.
+require("./sim_assurance.cjs");
