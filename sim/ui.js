@@ -75,6 +75,9 @@ function draw(){const selected=panels?.selected();const map=$("map"),by=new Map(
 }
 $("map").onpointermove=e=>{if(!drag)return;const map=$("map"),r=map.getBoundingClientRect(),d=t.devices.find(x=>x.id===drag);if(!d||!r.width||!r.height)return;d.x=Math.round(Math.max(65,Math.min(895,(e.clientX-r.left)/r.width*960)));d.y=Math.round(Math.max(30,Math.min(570,(e.clientY-r.top)/r.height*600)));draw();};
 $("map").onpointerup=$("map").onpointercancel=()=>{if(drag){drag=null;saveDraft();}};
+window.ZGChangeUI?.({$,get,el,btn,pick,project:()=>t,download,open:project=>{
+ t=project;changed("IT firewall rehearsal. Compare enterprise access with plant-local traffic. Reopen under Architecture coverage.");
+}});
 const design=window.ZGDesignUI?.({m,$,get,pick,el,btn,project:()=>t,changed,download,
  show:(entry,title)=>{
   resilience?.exit();last={...entry.trace,design:true,stage:title};
