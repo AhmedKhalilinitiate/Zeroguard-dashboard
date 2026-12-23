@@ -17,7 +17,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
  function showTables(){
   const {time,mac,arp}=snapshot||eth.tables(session);
   $("clock").textContent=(snapshot?"Snapshot ":"Lab time ")+time+" s";
-  $("table-mode").textContent=snapshot?(trace.commission?"Service snapshot · ":"Drill snapshot · ")+trace.stage+" · "+time+" s":"Learned state";
+  $("table-mode").textContent=snapshot?(trace.assurance?"Audit snapshot · ":trace.commission?"Service snapshot · ":"Drill snapshot · ")+trace.stage+" · "+time+" s":"Learned state";
   $("table-controls").hidden=$("memory-guide").hidden=$("age-result").hidden=!!snapshot;
   $("totals").textContent=mac.length+" MAC · "+arp.length+" ARP";
   table("mac-table",["Bridge","VLAN","MAC","Port","Left"],mac.map(r=>[r.device,r.vlan,r.mac,r.link,r.remaining+" s"]));
@@ -100,7 +100,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
    case "frame":return e.action==="frame";
    case "arp":return e.action.startsWith("arp-")||e.protocol?.startsWith("ARP");
    case "decision":return ["stp-block","mac-learn","route","prune","flood","filter","unicast"].includes(e.action);
-   case "security":return ["allow","deny","alert","drop","blocked","policy","control","ttl","conflict","loop","design","observed","contained","review"].includes(e.action);
+   case "security":return ["allow","deny","alert","copied","drop","blocked","policy","control","ttl","conflict","loop","design","observed","contained","review"].includes(e.action);
    default:return true;
   }
  }
@@ -195,7 +195,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
    const devices=project().devices;
    pick("listener-device",devices.filter(d=>d.closedServices).map(d=>[d.id,d.label]));
    syncListeners();
-   pick("expect-action",[["","Outcome only"],...m.actions.map(v=>[v,v])]);
+   pick("expect-action",[["","Outcome only"],...m.actions.filter(v=>v!=="copied"||project().version===6).map(v=>[v,v])]);
    pick("expect-device",devices.map(d=>[d.id,d.id+" · "+d.label]));
    setExpectation();
    showPorts();showTables();showEvents();

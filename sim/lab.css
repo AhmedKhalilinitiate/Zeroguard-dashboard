@@ -147,3 +147,31 @@ th{position:sticky;top:0;background:#0d1b2b;color:var(--muted)}
  #service-steps button strong{grid-column:1/-1;grid-row:1}
  #service-steps span:last-child{text-align:right}
 }
+
+/* Architecture assurance */
+#audit{border-color:#39786f}
+#audit-task,#audit-note,#audit-incident{font-size:14px}
+#audit-score,#audit-received,#audit-revisions{font:12px/1.5 ui-monospace,monospace}
+#audit-checks{display:grid;gap:5px;margin:12px 0}
+#audit-checks button{text-align:left;display:flex;gap:12px;align-items:center;background:#0b1c2c;border-color:transparent}
+#audit-checks button span{font:12px ui-monospace,monospace;color:var(--accent)}
+#audit-checks .fail{background:#342a27}
+#audit-checks .fail span,#audit-error{color:#ffd392}
+#audit-checks button[aria-pressed=true],#audit-checks button:hover,#audit-records button[aria-current]{border-color:var(--accent);background:#17383e}
+#audit-note{background:#0b1c2c;border-radius:8px;padding:12px}
+#audit-detail{margin:0 0 8px}
+#audit-setup{margin:12px 0;padding:12px 0;border-block:1px solid var(--line)}
+#audit-fields fieldset{border:1px solid var(--line);border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(156px,100%),1fr));gap:8px;min-width:0;margin:10px 0}
+#audit-fields p{grid-column:1/-1;color:var(--muted);margin:0}
+#audit-setup form,#audit-setup p,#audit-incident,#objectives article{font-size:13px}
+#audit-revisions{margin:10px 0}
+#audit-records button,#objectives button{padding:3px 6px;min-height:30px;font-size:12px}
+#audit-records td,#audit-records th{padding:7px;font-size:12px}
+#audit-records td:last-child{min-width:160px;max-width:320px;white-space:normal}
+#objectives{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+#objectives article{padding:14px;background:#0b1c2c;border-radius:8px}
+#objectives h3{margin:8px 0}
+#objectives strong{display:block;margin-bottom:4px}
+#objectives button{margin:4px 5px 0 0}
+#objectives p{color:var(--muted);margin:10px 0 0}
+@media(max-width:900px){#audit-ledger{order:1}}

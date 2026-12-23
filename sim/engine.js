@@ -3,6 +3,7 @@
 "use strict";
 const eth=typeof module==="object"&&module.exports?require("./ethernet.js"):root.ZGEthernet;
 const convergence=typeof module==="object"&&module.exports?require("./convergence.js"):root.ZGConvergence;
+const assuranceModule=typeof module==="object"&&module.exports?require("./assurance.js"):root.ZGAssurance;
 const serviceModule=typeof module==="object"&&module.exports?require("./services.js"):root.ZGServices;
 const roles={
  workstation:"endpoint",server:"endpoint",hmi:"endpoint",plc:"endpoint",rtu:"endpoint",historian:"endpoint",iot:"endpoint",cloud:"endpoint",ai:"endpoint",dns:"endpoint",dhcp:"endpoint",directory:"endpoint",ntp:"endpoint",backup:"endpoint",
@@ -37,7 +38,7 @@ function validateRule(r,version=1){
  if(!r||!["allow","deny"].includes(r.action)||!["any",...zones].includes(r.from)||!["any",...zones].includes(r.to)||!["any",...services].includes(r.service))invalid("Invalid policy rule.");
  const rule={from:r.from,to:r.to,service:r.service,action:r.action};
  for(const key of ["source","destination"])if(r[key]!==undefined){
-  if(version!==5||!idOK(r[key]))invalid("Endpoint policy selectors require a service project and valid IDs.");
+  if(![5,6].includes(version)||!idOK(r[key]))invalid("Endpoint policy selectors require a service or assurance project and valid IDs.");
   rule[key]=r[key];
  }
  return rule;
@@ -66,10 +67,11 @@ function addLink(t,l){
  t.links.push(link);
 }
 function parse(raw){
- if(!raw||![1,2,3,4,5].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
+ if(!raw||![1,2,3,4,5,6].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
  const t=blank(raw.version>=4?"resilience":raw.version===3?"ethernet":raw.version===2?"ipv4":"abstract");
- if(raw.version===5)t.version=5;
- else if(raw.commission!==undefined)invalid("Service configuration requires a commissioning project.");
+ if(raw.version>=5)t.version=raw.version;
+ if(raw.version!==6&&raw.assurance!==undefined)invalid("Assurance settings require a v6 project.");
+ if(raw.version!==5&&raw.commission!==undefined)invalid("Service configuration requires a commissioning project.");
  raw.devices.forEach(d=>{
   if(t.version>=4&&d.role==="switch"&&d.priority===undefined)invalid("Missing bridge priority.");
   addDevice(t,d);
@@ -93,10 +95,11 @@ function parse(raw){
   }
  }
  raw.cases.forEach(c=>addCase(t,c));
- if(t.version===5){
+ if(t.version>=5){
   for(const d of t.devices)for(const rule of d.rules)for(const id of [rule.source,rule.destination])
    if(id&&!t.devices.some(endpoint=>endpoint.id===id&&isEndpoint(endpoint)))invalid("Unknown policy endpoint.");
-  t.commission=api.lab.validate(t,raw.commission);
+  if(t.version===5)t.commission=api.lab.validate(t,raw.commission);
+  else t.assurance=api.assurance.validate(t,raw.assurance);
  }
  return t;
 }
@@ -189,6 +192,7 @@ function run(t,c,session,control=t.version>=4?controlPlane(t):null,application=n
  ttlValue(c.ttl);
  const lan=eth.simulation(t,new Map(t.devices.map(d=>[d.id,d])),session,control);
  const result=traceIPv4(t,c,lan,application);
+ if(t.version===6)return {...result,...lan.result(),telemetry:[]};
  return withTelemetry(t,{...result,...lan.result()});
 }
 function assess(t,c,control,session){
@@ -294,12 +298,13 @@ function removeInterface(t,id,link){
  t.cases=t.cases.filter(c=>!(c.from===id&&c.sourceInterface===link||c.to===id&&c.targetInterface===link));
 }
 function removeLink(t,id){
+ if(t.version===6&&t.assurance.capture===id)t.assurance.capture="";
  if(routedMode(t))for(const d of t.devices)removeInterface(t,d.id,id);
  t.links=t.links.filter(l=>l.id!==id);
  t.cases=t.cases.filter(c=>c.expectEvent?.link!==id);
 }
 function removeDevice(t,id){
- if(t.version===5)for(const d of t.devices)d.rules=d.rules.filter(r=>r.source!==id&&r.destination!==id);
+ if(t.version>=5)for(const d of t.devices)d.rules=d.rules.filter(r=>r.source!==id&&r.destination!==id);
  if(t.version===5)for(const key of Object.keys(t.commission.bindings))
   if(t.commission.bindings[key]===id)t.commission.bindings[key]="";
  for(const l of [...t.links])if(l.a===id||l.b===id)removeLink(t,l.id);
@@ -376,6 +381,7 @@ function traceIPv4(t,c,lan,application){
  const tcp=lan&&tcpPorts[c.service];
  const refused=tcp&&dst.closedServices.includes(c.service);
  const confirmed=new Set();
+ if(t.version===6)api.assurance.listen(t,c,lan,events);
  function segment(direction,payload){
   if(!lan)return {};
   const seq=lan.sequence,reply=direction==="reply"||direction==="response";
@@ -400,13 +406,14 @@ function traceIPv4(t,c,lan,application){
   const packet=segment(direction,payload);
   if(isReply)confirmed.clear();
   let ttl=c.ttl??64;
-  const event=(device,action,detail)=>{
-   events.push({device,action,detail,direction});
-   lan?.log(action,device,detail,{direction});
+  const event=(device,action,detail,fields={})=>{
+   events.push({device,action,detail,direction,...fields});
+   lan?.log(action,device,detail,{direction,...fields});
   };
   const finish=(reason,why)=>{lan?.log(reason, res.path.at(-1)||origin.id,why,{direction});res.reason=reason;res.why=why;res.steps.push(why);return res;};
   const observe=(dev)=>{
    if(!marker||direction!=="forward")return null;
+   if(t.version===6)return dev===origin?api.assurance.endpoint(t,dev,event):null;
    for(const l of t.links.filter(l=>l.kind==="mirror"&&l.a===dev.id&&l.up===true)){
     const sensor=by.get(l.b);
     if(sensor?.online!==true)continue;
@@ -430,7 +437,7 @@ function traceIPv4(t,c,lan,application){
     }else{
      const rule=dev.rules.find(r=>(!r.source||r.source===origin.id)&&(!r.destination||r.destination===target.id)&&(r.from==="any"||r.from===from)&&(r.to==="any"||r.to===to)&&(r.service==="any"||r.service===c.service));
      const allowed=rule?.action==="allow";
-     event(dev.id,allowed?"allow":"deny",rule?"First matching ordered zone policy · rule "+(dev.rules.indexOf(rule)+1):"Default deny");
+     event(dev.id,allowed?"allow":"deny",rule?"First matching ordered zone policy · rule "+(dev.rules.indexOf(rule)+1):"Default deny",t.version===6&&rule?{matchedRule:{...rule}}:{});
      if(!allowed)return {reason:"policy",why:dev.label+": default or explicit deny."};
      states.add(key);res.boundaries++;
     }
@@ -440,7 +447,7 @@ function traceIPv4(t,c,lan,application){
    if(kind==="access"&&c.authorized!==true)return {reason:"control",why:dev.label+": synthetic session authorization absent."};
    if(["web","proxy"].includes(kind)&&c.service!=="HTTPS")return {reason:"control",why:dev.label+": modeled web appliance supports HTTPS flows only."};
    if(marker&&direction==="forward"&&["inline","web","dlp","policy"].includes(kind)){
-    event(dev.id,dev.mode==="prevent"?"blocked":"observed","Synthetic safety marker");
+    event(dev.id,dev.mode==="prevent"?"blocked":"observed","Synthetic safety marker",t.version===6?{link:incoming.id,egress:outgoing.id}:{});
     if(dev.mode==="prevent")return {reason:"control",why:dev.label+": synthetic marker blocked."};
    }
    return null;
@@ -581,7 +588,7 @@ function ttlValue(value=64){
  return value;
 }
 const tcpPorts=Object.freeze({"HTTP":80,"HTTPS":443,"SSH":22,"RDP":3389,"Modbus TCP":502,"OPC UA":4840,"MQTT":1883});
-const actions=["allow","deny","blocked","contained","observed","alert","review","prune","drop","arp-failed","arp-reply","conflict","unicast","flood","refused","ttl","delivered"];
+const actions=["allow","deny","blocked","contained","observed","alert","review","prune","drop","arp-failed","arp-reply","conflict","unicast","flood","refused","ttl","delivered","copied"];
 function closedList(list){
  if(!Array.isArray(list)||new Set(list).size!==list.length||list.some(s=>typeof s!=="string"||!Object.hasOwn(tcpPorts,s)))invalid("Choose distinct modeled TCP services.");
  return [...list];
@@ -754,6 +761,7 @@ function drill(project,id,index=0){
  return {link:id,index,stages,guards,pass:faults.length===0,faults};
 }
 const api={resiliencePreset,drill,toResilience,setPriority,setConvergence,controlPlane,eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
+if(assuranceModule)api.assurance=assuranceModule(api);
 if(serviceModule)api.lab=serviceModule({m:api,ipNumber,ipText,net,unicast,usable,idOK});
 if(typeof module==="object"&&module.exports)module.exports=api;else root.ZGSim=api;
 })(globalThis);

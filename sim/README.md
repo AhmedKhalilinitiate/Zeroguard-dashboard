@@ -2,6 +2,60 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Architecture assurance · project version 6
+
+[Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/) and export any draft you need to keep. Select **Audit IT controls** or **Audit OT controls**. Each exercise starts with 6/9 checks passing. Its four network tests can all pass while monitoring is incomplete.
+
+### Student workflow
+
+1. Start with the first failed check. Use **Inspect events** and the security filter to locate the packet, observer or enforcement decision. On an authorized exchange, look for a scoped allow, a reply and a complete transaction. On the marker exchange, identify the actual stopping point.
+2. Compare **Collector records** with the local trace. Look for missing generation, a missing manager receipt, a filtered record or an unapproved route. Select a forwarded event to inspect its synthetic UDP/514 path.
+3. Change **Control settings**, apply the changes, and repeat the audit. The topology editor controls power, physical and logical attachments, inline device mode, addressing and rule order. Edits invalidate earlier evidence. **Export audit** saves the topology, outcomes, traces, table snapshots, reporting health, records, incident and objective links. Use **Export project** for a reloadable draft. Imports recompute evidence on the next audit.
+4. Explain any remaining gap using **Objective evidence**. A successful exercise needs 9/9, six stored records under the scoped policy and one matching incident. Independently review the operational evidence listed on each card.
+
+<details>
+<summary>Instructor notes, expected repairs and counterexamples</summary>
+
+- IT has the correct IDS but copies the other workstation's port. Select the access switch's `inside` cable and both SPAN directions. Try transmit only. A forward alert can reach the collector while return visibility still fails.
+- OT uses a passive TAP. The operator station has a failed content update and the collector drops the IPS record. Restore collection of all sources and use **Update agent** with manager reporting and distribution available. The HMI reports a review event. This exercise never isolates OT automatically.
+- Set the zone firewall to prevent the harmless marker before the named IPS. The application still works. The IPS check must fail. Restore the firewall's marker mode to observe. Ordered policy still applies in both modes.
+- Power off the collector or disconnect `agentFeed`. Compare a successful packet transaction with missing storage or missing manager receipt. Stop the collector process to demonstrate a delivered datagram without a stored record.
+- Change the IDS clock by 45 seconds or give it a mismatched flow ID. All six records can be stored while correlation fails. Replace an endpoint-specific permit with a broad allow to distinguish delivery from authorization scope.
+
+</details>
+
+### What the audit proves
+
+| Check | Evidence required in this run |
+| --- | --- |
+| Authorized transaction | The specified client reaches the portal or historian on HTTPS with an exact endpoint, zone and service permit at `edge`. The inline IPS appears on both paths. TCP setup and two synthetic data legs succeed. |
+| Reject other client and reject SSH | Separate probes from a peer on HTTPS and the designated client on SSH must meet forward denials at `edge`. A reset, missing route or denial by a different device cannot satisfy these checks. |
+| Inline prevention | A harmless training marker reaches the named IPS after firewall permission. The inbound frame, matching block and egress drop must agree. The server must receive no marker frame. |
+| Passive visibility | Actual simulated IPv4 frame copies on the selected cable demonstrate both directions of the normal exchange and an IDS alert on the marker. SPAN receive and transmit are relative to the attached switch port. The TAP model copies both directions on the attached cable. |
+| Endpoint and manager | A running agent with one active attachment to the intended host, enrollment, a heartbeat at most five minutes old, current content and an alert or OT review event. An IT containment action is visible and cannot substitute for an IPS block. |
+| IPS update health | A current revision and an available management attachment. A failed update leaves the earlier training rule active. Distribution and a working management relationship are required to confirm a retry. |
+| Central collection | One heartbeat, two firewall denials and three marker events must reach the manager and be stored at the designated SIEM under the scoped management policy. Each datagram uses the packet engine. Successful storage through a broad rule remains visible and fails the policy check. |
+| Correlation | The agent, passive IDS and inline IPS each contribute a stored observation of the same marker flow, using their own frame references and the IP addresses, ports and transport. The earliest and latest source times must be within 30 seconds inclusive. |
+
+**Scope.** Version 6 is a bounded assessment of named roles in two editable reference topologies. Expected IDs are fixed so moving a control or removing a test cannot redefine the assignment. Start with the v6 templates. Versions 1–5 keep their separate project models and exercises. The v6 client uses static IPv4. Use v5 to exercise DHCP, certificate decisions and other commissioning dependencies.
+
+The marker is metadata on a synthetic flow. No attack content, inspection of real traffic, payload recognition or decryption is modeled. Sensor observation and endpoint association use mirror attachments. Source-to-manager attachments represent logical reporting and update availability. They do not emulate a vendor management protocol. The second reporting hop traces a separate synthetic UDP datagram for each record. Service health, event timestamps, revisions, filtering and sensor skew are controlled inputs. Heartbeat times precede the run by the selected age. Each audit starts cold, has no production ingestion and retains no live incident history. Correlation covers one incident per run. Queue pressure, SPAN overload, signature quality, real updates, durable retention and response workflows require additional testing.
+
+### Public sources and interpretation
+
+The objective cards are a teaching crosswalk. Their **Modeled** and **Gap** labels apply only to the specified exercise evidence. They make no determination of legal applicability, conformity, certification or security level. No score is transferred into the broader standards register.
+
+- [NIST CSF 2.0, Appendix A](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf#page=26) informs network monitoring (DE.CM-01), endpoint monitoring (DE.CM-09) and multisource analysis (DE.AE-03). Confirm operational baselines, inventory, monitoring coverage and analyst handling separately.
+- [NIST SP 800-82 Rev. 3, PDF p. 92](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-82r3.pdf#page=92) informs passive boundary monitoring, host compatibility and caution about automated responses in OT. Production placement and response actions require safety engineering.
+- [Saudi NCA ECC 2:2024, PDF pp. 25 and 29](https://cdn.nca.gov.sa/api/files/public/upload/86e09090-44e4-481f-bc28-355673607654_ECC--2024-EN.pdf) informs the IPS (2.5.3.6) and log collection design (2.12.3.3) examples. Review approved techniques, scope, change controls, monitoring and retention separately.
+- [Saudi NCA OTCC 1:2022, PDF pp. 26 and 32](https://cdn.nca.gov.sa/ar/otcc_en.pdf) informs minimum inter-zone communication (2-4-1-6) and event detection and analysis (2-11-1-7). The probes cover a small sample of paths and one harmless event.
+- [IEC 62443-3-2:2020 public scope](https://webstore.iec.ch/en/publication/30727) supports illustrating zones and conduits. Confirm system boundaries, risk assessments, target levels and applicable requirements using licensed text and approved operational evidence. No licensed clauses are reproduced or scored.
+- [Cisco SPAN documentation](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/mgmt/management-configuration-guide/span.html) informs the direction selector. [RFC 5426](https://www.rfc-editor.org/rfc/rfc5426) informs the separation between UDP delivery and collector evidence.
+
+### Release verification
+
+The routed CI entry point includes `tests/sim_assurance.cjs`. Run `python3 tests/verify_assurance.py` with Node installed to compare 1,388 combinations against a separate Python reference model. It checks 12,492 individual outcomes, marker disposition, actual modeled collector arrivals and stored records. Adversarial regressions cover a duplicate host attachment, the distinction between local heartbeat generation and a broken manager feed, a different firewall denying the flow, and log storage through an overly broad rule.
+
 ## Service commissioning · project version 5
 
 [Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/). Export any draft you want to keep before starting an exercise. Both exercises open with a fault and select the first failed check.
@@ -133,7 +187,7 @@ Run `node --test tests/sim_workspace.test.cjs tests/sim_ipv4.test.cjs tests/netw
 
 ## Fidelity boundaries
 
-Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. Version 4 adds the staged control-plane exercises described above. Version 5 adds synthetic application message events and local service state. No version simulates physical packets, real STP or OSPF messaging, LAG, route recursion, ECMP, IPv6, IPv4 link-local addressing (169.254/16), NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or wire-format application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. A cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
+Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. Version 4 adds the staged control-plane exercises described above. Version 5 adds synthetic application message events and local service state. Version 6 adds dedicated architecture assessments and record correlation. No version simulates physical packets, real STP or OSPF messaging, LAG, route recursion, ECMP, IPv6, IPv4 link-local addressing (169.254/16), NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or wire-format application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. A cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
 
 Every piece of equipment is an abstract role. Outside commissioning, DNS, DHCP and NTP remain generic endpoints or service labels. Directory, backup, xIoT, cloud and AI are abstract roles. CMC, SIEM, XDR, FortiManager-like and other consoles are not branded vendor software. Physical media are labels, not vendor port compatibility. The existing guided labs remain the place for maintenance and standards workflows. No code emits packets or connects to real devices. Do not enter operational configurations; use fictional lab data. Real deployment requires approved site-specific maintenance and validation.
 
