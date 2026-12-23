@@ -176,3 +176,4 @@ require("./sim_services.cjs");
 require("./sim_assurance.cjs");
 
 require("./sim_edge.cjs");
+require("./sim_dual.cjs");
