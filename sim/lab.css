@@ -208,3 +208,11 @@ th{position:sticky;top:0;background:#0d1b2b;color:var(--muted)}
 #dual-events{max-height:32vh;overflow:auto;font:13px/1.65 ui-monospace,monospace}
 @media(max-width:900px){.dual-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:540px){#dual-fields{grid-template-columns:minmax(0,1fr)}#dual section{padding:10px}}
+
+.design-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.design-grid select{min-width:0;width:100%}
+#design-rows .result{font-size:14px;overflow-wrap:anywhere}
+#design-rows p{margin:6px 0}
+#design-rows button{margin:10px 8px 0 0}
+#design-score{color:var(--accent)}
+#design-message{color:#ffd392}

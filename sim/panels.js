@@ -17,7 +17,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
  function showTables(){
   const {time,mac,arp}=snapshot||eth.tables(session);
   $("clock").textContent=(snapshot?"Snapshot ":"Lab time ")+time+" s";
-  $("table-mode").textContent=snapshot?(trace.edge?"Edge snapshot · ":trace.assurance?"Audit snapshot · ":trace.commission?"Service snapshot · ":"Drill snapshot · ")+trace.stage+" · "+time+" s":"Learned state";
+  $("table-mode").textContent=snapshot?(trace.design?"Architecture snapshot · ":trace.edge?"Edge snapshot · ":trace.assurance?"Audit snapshot · ":trace.commission?"Service snapshot · ":"Drill snapshot · ")+trace.stage+" · "+time+" s":"Learned state";
   $("table-controls").hidden=$("memory-guide").hidden=$("age-result").hidden=!!snapshot;
   $("totals").textContent=mac.length+" MAC · "+arp.length+" ARP";
   table("mac-table",["Bridge","VLAN","MAC","Port","Left"],mac.map(r=>[r.device,r.vlan,r.mac,r.link,r.remaining+" s"]));

@@ -97,6 +97,7 @@ function parse(raw){
   }
  }
  raw.cases.forEach(c=>addCase(t,c));
+ if(raw.requirements!==undefined)t.requirements=api.design.validate(t,raw.requirements);
  if(t.version>=5){
   for(const d of t.devices)for(const rule of d.rules)for(const id of [rule.source,rule.destination])
    if(id&&!t.devices.some(endpoint=>endpoint.id===id&&isEndpoint(endpoint)))invalid("Unknown policy endpoint.");
@@ -444,7 +445,7 @@ function traceIPv4(t,c,lan,application){
     }else{
      const rule=dev.rules.find(r=>(!r.source||r.source===origin.id)&&(!r.destination||r.destination===target.id)&&(r.from==="any"||r.from===from)&&(r.to==="any"||r.to===to)&&(r.service==="any"||r.service===c.service));
      const allowed=rule?.action==="allow";
-     event(dev.id,allowed?"allow":"deny",rule?"First matching ordered zone policy · rule "+(dev.rules.indexOf(rule)+1):"Default deny",t.version>=6&&rule?{matchedRule:{...rule}}:{});
+     event(dev.id,allowed?"allow":"deny",rule?"First matching ordered zone policy · rule "+(dev.rules.indexOf(rule)+1):"Default deny",(t.version>=6||t.requirements?.length)&&rule?{matchedRule:{...rule}}:{});
      if(!allowed)return {reason:"policy",why:dev.label+": default or explicit deny."};
      states.add(key);res.boundaries++;
     }
@@ -784,6 +785,8 @@ function drill(project,id,index=0){
  return {link:id,index,stages,guards,pass:faults.length===0,faults};
 }
 const api={resiliencePreset,drill,toResilience,setPriority,setConvergence,controlPlane,eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
+const designModule=typeof module==="object"&&module.exports?require("./design.js"):root.ZGDesign;
+if(designModule)api.design=designModule(api);
 if(edgeModule)api.edge=edgeModule({m:api,ipNumber,unicast,net});
 if(assuranceModule)api.assurance=assuranceModule(api);
 if(serviceModule)api.lab=serviceModule({m:api,ipNumber,ipText,net,unicast,usable,idOK});

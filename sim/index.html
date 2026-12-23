@@ -3,19 +3,21 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZeroGuard Network Lab | Simulation workspace</title>
-<link rel="stylesheet" href="lab.css?v=8">
+<link rel="stylesheet" href="lab.css?v=9">
 <script defer src="ethernet.js?v=7"></script>
 <script defer src="convergence.js?v=7"></script>
 <script defer src="services.js?v=7"></script>
 <script defer src="assurance.js?v=7"></script>
 <script defer src="edge.js?v=7"></script>
-<script defer src="engine.js?v=7"></script>
-<script defer src="panels.js?v=7"></script>
+<script defer src="design.js?v=9"></script>
+<script defer src="engine.js?v=9"></script>
+<script defer src="panels.js?v=9"></script>
 <script defer src="resilience-ui.js?v=7"></script>
 <script defer src="service-ui.js?v=7"></script>
 <script defer src="assurance-ui.js?v=7"></script>
 <script defer src="edge-ui.js?v=7"></script>
-<script defer src="ui.js?v=7"></script>
+<script defer src="design-ui.js?v=9"></script>
+<script defer src="ui.js?v=9"></script>
 <script defer src="dual.js?v=8"></script>
 <script defer src="dual-ui.js?v=8"></script>
 </head>
@@ -35,6 +37,7 @@
   <button id="commission-ot">Commission OT historian</button>
   <button id="resilience">Start resilience lab</button>
   <button id="resilience-blank">New resilient topology</button>
+  <a id="design-jump" href="#design" hidden>Architecture coverage</a>
   <button id="resilience-upgrade" hidden>Upgrade Ethernet to resilience</button>
   <button id="ethernet">Start Ethernet lab</button><button id="repair">Repair a trunk</button>
   <button id="ethernet-blank">New Ethernet topology</button>
@@ -166,6 +169,20 @@
      </details>
     </form>
     <div id="trace" aria-live="polite"></div>
+   </section>
+   <section id="design" hidden>
+    <h2>Architecture coverage</h2>
+    <p>Choose endpoints, interfaces and a TCP service or ICMP in <b>Trace a flow</b> above. Require a decision here. Probes use TTL 64, replies, no marker and no access approval.</p>
+    <div class="design-grid">
+     <label>Expected decision<select id="design-action"><option value="allow">Allow and return</option><option value="deny">Deny forward</option></select></label>
+     <label>Policy gateway<select id="design-gate"></select></label>
+     <label>Mirror source (optional)<select id="design-mirror"></select></label>
+     <label>Passive sensor (optional)<select id="design-sensor"></select></label>
+    </div>
+    <p class="fine">Choose both mirror fields to require selected-path visibility via an active mirror on every required leg. This models frame visibility only. Scores cover saved requirements only.</p>
+    <div class="toolbar"><button id="design-add">Add requirement</button><button class="primary" id="design-run">Run coverage</button><button id="design-save">Export project + evidence</button></div>
+    <p class="fine">Use Import project under Projects to reopen a bundle and recompute the checks.</p>
+    <strong id="design-score" role="status"></strong><p id="design-message" role="status"></p><div id="design-rows"></div>
    </section>
    <section id="suite"><div class="row"><h2>Acceptance tests</h2><button id="run-cases">Run saved tests</button></div>
     <p id="suite-help" class="fine"></p><div id="cases"></div>
