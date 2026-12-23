@@ -17,7 +17,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
  function showTables(){
   const {time,mac,arp}=snapshot||eth.tables(session);
   $("clock").textContent=(snapshot?"Snapshot ":"Lab time ")+time+" s";
-  $("table-mode").textContent=snapshot?"Drill snapshot · "+trace.stage+" · "+time+" s":"Learned state";
+  $("table-mode").textContent=snapshot?(trace.commission?"Service snapshot · ":"Drill snapshot · ")+trace.stage+" · "+time+" s":"Learned state";
   $("table-controls").hidden=$("memory-guide").hidden=$("age-result").hidden=!!snapshot;
   $("totals").textContent=mac.length+" MAC · "+arp.length+" ARP";
   table("mac-table",["Bridge","VLAN","MAC","Port","Left"],mac.map(r=>[r.device,r.vlan,r.mac,r.link,r.remaining+" s"]));
@@ -96,6 +96,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
  };
  function matches(e){
   switch(get("filter")){
+   case "application":return ["application","dhcp"].includes(e.action)||e.action==="route"&&e.message;
    case "frame":return e.action==="frame";
    case "arp":return e.action.startsWith("arp-")||e.protocol?.startsWith("ARP");
    case "decision":return ["stp-block","mac-learn","route","prune","flood","filter","unicast"].includes(e.action);
@@ -118,11 +119,11 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
     list.scrollTop=row.offsetTop;
    box.replaceChildren(el("strong","#"+e.n+" · "+e.device+" · "+e.action+" · "+e.detail));
    const fields=[
-    e.direction,e.protocol,e.link&&"port "+e.link,e.vlan&&"VLAN "+e.vlan,
+    e.direction,e.protocol,e.message,e.xid&&'xid '+e.xid,e.offeredIP&&'offer '+e.offeredIP+'/'+e.prefix,e.requestedIP&&'request '+e.requestedIP,e.gateway&&'router '+e.gateway,e.resolver&&'DNS '+e.resolver,e.seconds&&'lease '+e.seconds+' s',e.link&&"port "+e.link,e.vlan&&"VLAN "+e.vlan,
     e.src&&e.dst&&e.src+" → "+e.dst,
     e.senderIP&&e.senderIP+" → "+e.targetIP,
     e.sourceIP&&e.sourceIP+" → "+e.destinationIP,e.ttl&&"TTL "+e.ttl,
-    e.transport,e.service,e.flags&&e.flags+" · "+e.sourcePort+" → "+e.destinationPort,
+    e.transport,e.service,e.sourcePort&&(e.flags||"UDP")+" · "+e.sourcePort+" → "+e.destinationPort,
     e.transport==="ICMP"&&"type "+e.type+" code "+e.code+" id "+e.identifier,
     e.sequence!=null&&"seq "+e.sequence,e.ack!=null&&"ack "+e.ack
    ].filter(Boolean);
@@ -138,7 +139,7 @@ root.ZGPanels = function({m,$,get,el,btn,pick,project,changed,draw}) {
   $("event-count").textContent=trace?filtered.length+" of "+events.length+" · t="+trace.clock+" s"+(trace.omitted?" · "+trace.omitted+" more omitted":""):"";
   $("timeline").replaceChildren(...filtered.map((e,i)=>{
    const b=btn("",()=>select(i));
-   b.append(el("span","#"+e.n),el("strong",e.action),el("span",e.device+" · "+[e.protocol,e.flags,e.detail].filter(Boolean).join(" · ")));
+   b.append(el("span","#"+e.n),el("strong",e.action),el("span",e.device+" · "+[e.protocol,e.flags,e.message,e.detail].filter(Boolean).join(" · ")));
    return b;
   }));
   select(-1);

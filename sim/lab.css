@@ -113,3 +113,37 @@ th{position:sticky;top:0;background:#0d1b2b;color:var(--muted)}
 #control-status{color:#ffd392}
 #priority,#metric{width:115px}
 @media(max-width:900px){#exercise{order:2}}
+
+/* Service commissioning */
+#commissioning{border-color:#39786f;scroll-margin:16px}
+#service-score,#service-state,#service-records{font:12px/1.5 ui-monospace,monospace}
+#service-task{font-size:14px;margin:0 0 14px}
+#service-steps{display:grid;gap:4px;margin:14px 0 10px}
+#service-steps button{display:grid;grid-template-columns:64px minmax(0,1fr) auto;text-align:left;align-items:center;gap:6px;border-color:transparent;background:#0c1c2c}
+#service-steps button:hover,#service-steps button[aria-pressed=true]{border-color:var(--accent)}
+#service-steps button[aria-pressed=true]{background:#17383e}
+#service-steps span{color:var(--muted);font:12px ui-monospace,monospace}
+#service-steps span:first-child{text-transform:uppercase;font-size:11px;letter-spacing:.05em}
+#service-steps .pass span:first-child{color:var(--accent)}
+#service-steps .fail span{color:#ffd392}
+#service-steps .fail{background:#352b28}
+#service-detail{padding:10px 12px;background:#0c1c2c;border-radius:7px;font-size:14px}
+#service-facts{margin:8px 0 12px}
+#service-facts>div{margin-top:6px;color:var(--muted);font:12px/1.6 ui-monospace,monospace}
+#step-summary{margin:0 0 8px}
+#service-detail .toolbar{align-items:center}
+#service-detail button,#service-time button{min-height:30px;padding:4px 8px}
+#service-state{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0;color:var(--muted)}
+#service-time,#service-settings,#service-fields details{margin-top:10px}
+#service-settings{padding-top:10px;border-top:1px solid var(--line)}
+#service-fields details{padding:10px;background:#0c1c2c;border-radius:7px}
+#service-fields summary{color:#d6e8f6}
+#service-fields details>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin-top:10px}
+#service-fields p,#service-error{font-size:13px}
+#service-fields summary,#service-settings>summary{scroll-margin-top:20px}
+#service-records pre{border-top:1px solid var(--line);padding-top:7px}
+@media(max-width:540px){
+ #service-steps button{grid-template-columns:1fr auto}
+ #service-steps button strong{grid-column:1/-1;grid-row:1}
+ #service-steps span:last-child{text-align:right}
+}

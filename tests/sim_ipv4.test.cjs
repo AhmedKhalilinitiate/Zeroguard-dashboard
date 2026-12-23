@@ -168,3 +168,6 @@ require("./sim_ethernet.cjs");
 
 // Keep failure and recovery drills on this CI entry point.
 require("./sim_resilience.cjs");
+
+// Service scenarios use the same packet and control-plane CI entry point.
+require("./sim_services.cjs");

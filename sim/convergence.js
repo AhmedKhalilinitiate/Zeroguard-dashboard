@@ -12,7 +12,7 @@ function priority(n){
  return n;
 }
 function settings(t,l,cost,routing,isRouter){
- if(t.version!==4||l?.kind!=="data")fail("Choose a resilience data cable.");
+ if(t.version<4||l?.kind!=="data")fail("Choose a resilience data cable.");
  if(!Number.isInteger(cost)||cost<1||cost>65535)fail("Cable cost must be an integer from 1 to 65535.");
  const routers=t.devices.filter(d=>(d.id===l.a||d.id===l.b)&&isRouter(d)).length;
  if(!["off","transit","advertise"].includes(routing)||
@@ -160,7 +160,7 @@ function linkState(t,links,isRouter,network,by,up,old,phase){
  return {adjacencies,advertisements,learned,routes};
 }
 function calculate(t,api,old=null,phase="stable"){
- if(t.version!==4)fail("Choose a resilience project.");
+ if(t.version<4)fail("Choose a resilience project.");
  const by=new Map(t.devices.map(d=>[d.id,d]));
  const links=t.links.filter(l=>l.kind==="data").sort(byId);
  const up=l=>l.up&&by.get(l.a).online&&by.get(l.b).online;

@@ -2,6 +2,54 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Service commissioning · project version 5
+
+[Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/). Export any draft you want to keep before starting an exercise. Both exercises open with a fault and select the first failed check.
+
+### Student exercises
+
+| Exercise | Assignment | Acceptance evidence |
+| --- | --- | --- |
+| **Commission IT portal** | Find why the staff portal cannot be opened by name. Restore the intended address record and preserve access restrictions. | 7/7 including an HTTP 308 redirect, trusted HTTPS 200, the SSH denial at the designated firewall and a collector receipt. |
+| **Commission OT historian** | A fictional operator station rejects the historian certificate. Compare client time, server time and the certificate dates. Restore the time service while keeping cleartext access closed. | 10/10 including trusted HTTPS, a fresh read by the historian and firewall denials for HTTP and three other DMZ sources attempting process access. |
+
+1. Select a check. Compare its status with the packet trace. A TCP handshake can complete even when the client rejects the certificate. Skipped checks never count as a pass.
+2. Under **Packet events**, switch **Show** to **Service messages**. Inspect an individual message, the route and the named policy decision. Use **Inspect values** for clock samples, certificate details or syslog text. A cache hit or a skipped check generates no exchange.
+3. Use **Edit settings** for the selected service or **Configure services** to see every group. **Apply & run** validates the configuration and starts a fresh session. Recheck the healthy and forbidden paths before exporting a run.
+4. Run again to see a bound lease and a DNS cache hit. Advance 60 seconds to expire the default DNS record. Advance 600 more seconds and observe the missing lease before reacquiring it. **Restart client** resets the entire commissioning session, including time and the collector history.
+5. Compare **Run saved tests** and **Trace a flow** with **Run checks**. Network tests, probes and resilience drills use the current lease and their own forwarding tables. They test network and transport outcomes. Only commissioning checks evaluate application state. A drill uses a frozen copy of the current addressing.
+
+<details>
+<summary>Instructor notes and additional faults</summary>
+
+- IT starts with an A record for `retired.it.test`. Compare the question with the authority's record name. Restore `portal.it.test` and retain the original address. A 503 after a valid TLS decision points to the application.
+- OT starts with an unsynchronized stratum 16 source and a client two days behind. Set the time source to stratum 2. Check the TLS decision again and verify the historian can still read the sample. Changing the certificate alone cannot repair time synchronization.
+- To test containment, allow only the time server to reach the process source on the modeled Modbus TCP service. The time-server denial must fail even if the historian succeeds. Remove the extra rule, run again and inspect the denial. The exercise has no process-write controls.
+- Other faults include exhausted pools, duplicate addresses, DHCPNAK, wrong router or resolver options, silent servers, SERVFAIL, wrong TLS name or issuer, expired dates, stale data, closed TCP listeners and severity filtering. For a transport fault use a cable, port or ordered policy change.
+
+</details>
+
+### Evidence and model boundaries
+
+- **Project state.** Versions 1–4 retain their original models. Version 5 builds on the v4 control plane. Bind individuals under **Device assignments**. Use one unnumbered client cable and one IPv4 interface per service endpoint. Topology or configuration edits, reloading and importing reset runtime state. Export project saves configuration only. Export run saves the applied project, outcomes, per-exchange traces, table snapshots, lease, cache, clock and last 20 collector records. A trace keeps at most 1,600 events and reports omissions.
+- **DHCP.** One local server and one client exchange synthetic DISCOVER, OFFER, REQUEST and ACK broadcasts through modeled switch ports. The server's prefix determines the subnet. Occupied slots start at the beginning of the pool. A single ARP probe checks the candidate address and a conflict triggers DECLINE. The lab withholds a lease across an unexpected zone boundary. Expiry clears the lease and DNS cache. No relay, renewal, competing servers, retransmissions or timed probe sequence.
+- **DNS.** One authority answers an A question under `.test` over synthetic UDP/53 using the resolver supplied by DHCP. Positive answers use TTL. Zero disables caching. No recursion, negative caching or DNSSEC. A configured IP that does not identify the intended single-interface server fails before a service exchange. No traffic is redirected to another host.
+- **Time.** One UDP/123 sample uses four timestamps, a fixed 10 ms in each direction and 2 ms of server processing. Stratum 16 and silence leave the initial clock unchanged. Other samples step the client clock. Acceptance requires an offset within one second of lab UTC. Day zero is 2030-01-01 00:00:00 UTC. Each run advances service time one second. Ethernet tables use an additional tick per exchange. No real wall-clock synchronization, filtering, source selection or clock discipline.
+- **HTTP and HTTPS.** Each TCP connection checks the handshake and walks each synthetic data leg through the forwarding engine. Cleartext and secure access are tested separately, so a missing redirect cannot hide an independent HTTPS failure. TLS compares the normalized DNS name with a single DNS SAN, the simulated issuer with a trusted label, and client time with inclusive validity limits. Failure sends an abstract alert before GET. No certificates are loaded. There is no cryptography, path construction, revocation, wildcard matching or wire-format TLS.
+- **Policy and OT.** Optional source and destination device IDs narrow ordered zone rules in v5. Positive routed checks require a forward allow at the assigned firewall. Negative checks require a forward denial there. A cable failure or a reset cannot substitute. The OT historian reads a fixed fictional level of 62% from a synthetic process endpoint on a separate reverse connection. A stale sample is 15 minutes old. The three negative connections come from the bound DNS, time and log hosts. These are specific probes, with no exhaustive proof of isolation. No industrial commands, register addressing, real process values or device connections.
+- **Syslog.** A synthetic local0 event uses severity 3 for a detected failure and 6 otherwise. A one-way UDP/514 path, collector activity and severity threshold must all succeed. Receiver-side evidence shows whether the collector stored the record. UDP supplies no acknowledgment. The older observation attachment and telemetry graph remain separate.
+
+### Verification and sources
+
+The Node CI entry point `tests/sim_ipv4.test.cjs` includes `tests/sim_services.cjs`. Run `python3 tests/verify_services.py` from the repository root for a separate black-box check with Python and Node. It compares 1,144 combinations of service faults, policy changes and OT permissions with independently calculated outcomes. It also counts HTTPS GET and syslog frames arriving at the modeled recipients. Regression cases cover wrong-zone DHCP and a permit to an individual untrusted DMZ source.
+
+The exercises use selected behavior from these references. Their scores do not establish standards compliance.
+
+- [DHCP](https://www.rfc-editor.org/rfc/rfc2131), [router and DNS options](https://www.rfc-editor.org/rfc/rfc2132), [address conflict detection](https://www.rfc-editor.org/rfc/rfc5227) and [Microsoft DHCP troubleshooting](https://learn.microsoft.com/en-us/windows-server/troubleshoot/troubleshoot-problems-on-dhcp-server).
+- [DNS A records and TTL](https://www.rfc-editor.org/rfc/rfc1035), [reserved test names](https://www.rfc-editor.org/rfc/rfc2606) and [NTPv4](https://www.rfc-editor.org/rfc/rfc5905).
+- [HTTP semantics](https://www.rfc-editor.org/rfc/rfc9110), [TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446), [service identity](https://www.rfc-editor.org/rfc/rfc9525) and [certificate validity](https://www.rfc-editor.org/rfc/rfc5280#section-4.1.2.5).
+- [Syslog](https://www.rfc-editor.org/rfc/rfc5424), [UDP transport](https://www.rfc-editor.org/rfc/rfc5426) and [NIST OT security guidance](https://csrc.nist.gov/pubs/sp/800/82/r3/final).
+
 ## Resilience lab release · project version 4
 
 [Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/), export your draft if needed and choose **Start resilience lab**. The fictional site has an operator, a PLC, three switches, an inspection gateway, two routed paths and a DMZ historian. All probes are local calculations.
@@ -57,7 +105,7 @@ Snapshots run independently with cold MAC and ARP tables. **Return to live topol
 - Switches and modeled access points learn source MACs per VLAN, filter same-port destinations, flood broadcasts and unknown unicasts without reflecting them to ingress, and forward learned destinations on one port. A repeated bridge/VLAN during traversal ends the exercise with a loop error and clears dynamic state. This is a bounded safety check, not STP. Transparent appliance roles relay on matching access VLANs. Static single-source MAC restriction is optional on switch access ports.
 - Locally administered MACs are assigned deterministically by device and cable ID. Each IP hop resolves its own next hop with a local ARP request and reply. Entries are scoped to an interface. Duplicate owners fail resolution. A one-way diode may prevent the ARP reply even for a one-way IP test. A missing neighbor fails after one attempt. No proxy ARP, retries, gratuitous ARP or negative caching.
 - ICMP echo carries type, code, identifier and sequence. Routers decrement the configured initial IPv4 TTL on each leg. Expiry stops forwarding and records the router without generating a separate time-exceeded packet. ACK and reply paths are routed independently. A reply that skips a forward policy gateway fails the inspection design check.
-- TCP setup uses synthetic sequence and acknowledgment values for HTTPS, SSH, RDP, Modbus TCP, OPC UA and MQTT. Listeners are open by default except when the project closes them. A refused connection requires the returning reset to reach the client. A one-way TCP test verifies only the SYN. No persistent TCP connection, retransmission, payload, TLS, teardown or server software is emulated. Other service names remain labels.
+- TCP setup uses synthetic sequence and acknowledgment values for HTTP, HTTPS, SSH, RDP, Modbus TCP, OPC UA and MQTT. Listeners are open by default except when the project closes them. A refused connection requires the returning reset to reach the client. A one-way TCP test verifies only the SYN. No persistent TCP connection, retransmission, payload, TLS, teardown or server software is emulated. Other service names remain labels.
 - Saved Ethernet tests may require an event at a named device and optionally on a specific cable in addition to the overall result. A blocked path alone need not prove a particular security control worked. A topology change clears prior results, including export eligibility. The optional event matches any retained leg of the case.
 
 ### Compatibility
@@ -85,9 +133,9 @@ Run `node --test tests/sim_workspace.test.cjs tests/sim_ipv4.test.cjs tests/netw
 
 ## Fidelity boundaries
 
-Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. Version 4 adds the staged control-plane exercises described above. No version simulates physical packets, real STP or OSPF messaging, LAG, route recursion, ECMP, IPv6, IPv4 link-local addressing (169.254/16), NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. A cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
+Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. Version 4 adds the staged control-plane exercises described above. Version 5 adds synthetic application message events and local service state. No version simulates physical packets, real STP or OSPF messaging, LAG, route recursion, ECMP, IPv6, IPv4 link-local addressing (169.254/16), NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or wire-format application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. A cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
 
-Every piece of equipment is an abstract role. DNS, DHCP, NTP, directory, backup, xIoT, cloud and AI are generic endpoints or service labels; CMC, SIEM, XDR, FortiManager-like and other consoles are not branded vendor software. Physical media are labels, not vendor port compatibility. The existing guided labs remain the place for maintenance and standards workflows. No code emits packets or connects to real devices. Do not enter operational configurations; use fictional lab data. Real deployment requires approved site-specific maintenance and validation.
+Every piece of equipment is an abstract role. Outside commissioning, DNS, DHCP and NTP remain generic endpoints or service labels. Directory, backup, xIoT, cloud and AI are abstract roles. CMC, SIEM, XDR, FortiManager-like and other consoles are not branded vendor software. Physical media are labels, not vendor port compatibility. The existing guided labs remain the place for maintenance and standards workflows. No code emits packets or connects to real devices. Do not enter operational configurations; use fictional lab data. Real deployment requires approved site-specific maintenance and validation.
 
 ## Engineering references
 
@@ -102,4 +150,4 @@ Every piece of equipment is an abstract role. DNS, DHCP, NTP, directory, backup,
 - [NIST SP 800-82 Rev. 3](https://csrc.nist.gov/pubs/sp/800/82/r3/final) informs OT availability and segmentation; [NIST CSF](https://www.nist.gov/cyberframework) frames security outcomes.
 - [Cisco Packet Tracer](https://www.netacad.com/courses/packet-tracer) illustrates actual protocol simulation, distinct from the model here.
 
-Remaining engineering work includes timed convergence, protocol messages, multi-area routing, service-level protocol exchanges, independent device validation, standards-backed acceptance mappings and isolated emulation adapters with licensed images and appropriate compute. GitHub Pages alone cannot run appliance VMs.
+Remaining engineering work includes timed convergence, protocol messages, multi-area routing, multi-client services, independent device validation, standards-backed acceptance mappings and isolated emulation adapters with licensed images and appropriate compute. GitHub Pages alone cannot run appliance VMs.
