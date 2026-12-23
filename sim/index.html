@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZeroGuard Network Lab | Simulation workspace</title>
-<link rel="stylesheet" href="lab.css?v=7">
+<link rel="stylesheet" href="lab.css?v=8">
 <script defer src="ethernet.js?v=7"></script>
 <script defer src="convergence.js?v=7"></script>
 <script defer src="services.js?v=7"></script>
@@ -16,6 +16,8 @@
 <script defer src="assurance-ui.js?v=7"></script>
 <script defer src="edge-ui.js?v=7"></script>
 <script defer src="ui.js?v=7"></script>
+<script defer src="dual.js?v=8"></script>
+<script defer src="dual-ui.js?v=8"></script>
 </head>
 <body>
 <header>
@@ -25,7 +27,8 @@
 </header>
 <main>
  <nav class="toolbar" aria-label="Scenarios">
-  <button class="primary" id="edge-start">Commission site edge</button>
+  <button class="primary" id="dual-start">Commission dual stack</button>
+  <button id="edge-start">Commission site edge</button>
   <button id="assure-it">Audit IT controls</button>
   <button id="assure-ot">Audit OT controls</button>
   <button id="commission-it">Commission IT portal</button>
@@ -252,4 +255,22 @@
  <p>Limits include no LAG, IPv6, TCP retransmission or teardown, wire-format service messages, real-time protocol timers, packet capture, vendor CLI or appliance firmware. Use fictional data and independently validate any proposed deployment in an approved lab.</p>
  <p><a href="https://1.ieee802.org/maintenance/p802-1q-rev/">IEEE 802.1Q</a> · <a href="https://www.rfc-editor.org/info/rfc826/">ARP</a> · <a href="https://www.rfc-editor.org/rfc/rfc1122">Host requirements</a> · <a href="https://www.rfc-editor.org/rfc/rfc1812">Routers</a> · <a href="https://www.rfc-editor.org/rfc/rfc9293">TCP</a> · <a href="https://csrc.nist.gov/pubs/sp/800/41/r1/final">Firewall policy</a> · <a href="https://csrc.nist.gov/pubs/sp/800/82/r3/final">OT security</a> · <a href="https://www.nist.gov/cyberframework">NIST CSF</a></p>
  <details><summary>Device roles</summary><p id="catalog"></p></details></section>
-</main></body></html>
+</main><dialog id="dual" aria-labelledby="dual-title">
+ <div class="row"><h2 id="dual-title">Dual-stack commissioning</h2><button id="dual-close">Back to workspace</button></div>
+ <p>Allow HTTPS and deny SSH at Gate over both stacks. Inspect a failed exchange, change one setting and run again.</p>
+ <div id="dual-path"><strong>Analyst</strong> LAN → <strong>Gate</strong> firewall → <strong>Core</strong> router → <strong>Portal</strong> DMZ</div>
+ <p class="fine">Fictional offline circuit · LAN uses SLAAC with host ID ::10. Transit uses 2001:db8:20::/64. DMZ uses 2001:db8:30::/64. IPv4 uses fixed documentation subnets. This exercise stays separate from your project draft.</p>
+ <div class="dual-grid">
+  <form id="dual-form">
+   <div id="dual-fields"></div>
+   <div class="toolbar"><button class="primary" id="dual-run">Run checks</button><button type="button" id="dual-reset">Reset faults</button></div>
+  </form>
+  <section>
+   <div class="row"><strong id="dual-score" role="status"></strong><button id="dual-save">Export evidence</button></div>
+   <div id="dual-checks"></div>
+   <p tabindex="-1" id="dual-result" role="status"></p>
+   <pre id="dual-events" tabindex="0" aria-label="Exchange trace"></pre>
+  </section>
+ </div>
+</dialog>
+</body></html>

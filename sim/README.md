@@ -2,6 +2,27 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Dual-stack commissioning · standalone exercise
+
+[Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/), select **Commission dual stack** and inspect the first failed exchange. This fixed circuit runs separately from projects 1–7. Closing it preserves the project draft. Reloading discards the exercise settings. Export evidence to keep the applied values and traces. The evidence file is a report and cannot be imported as a project.
+
+**Goal.** Analyst → Gate firewall → Core router → Portal. Both families must complete TCP handshakes on 443 and meet a forward denial at Gate on 22. IPv6 must also acquire an address and default router. A lost SSH reply never earns policy credit. Each check starts cold. A probe can correctly show a denial with transit down while the overall exercise fails on HTTPS.
+
+1. Start at 3/5. IPv4 works. In the IPv6 HTTPS trace, locate the delivered SYN and compare the SYN-ACK destination with Core's return prefix.
+2. Set Core's return route to `2001:db8:10::/64`. Run again. At 4/5, inspect IPv6 SSH to see which policy admitted the exchange. Set Gate IPv6 policy to **HTTPS only** for 5/5.
+3. Try a zero router lifetime. The address survives, but there is no default route. Compare that with an invalid RA hop limit, disabled autonomous flag and a duplicate candidate. Next, silence the transit neighbor in just one direction, lower the initial hop limit to 2, or remove the IPv4 return route. Restore each change before the next trial.
+
+| Component | What the evidence demonstrates | Model boundary |
+| --- | --- | --- |
+| IPv4 | Existing routed Ethernet engine, ARP, Gate zone policy, Core return route and TCP state | Fixed 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24 segments |
+| IPv6 configuration | Hexadecimal parsing, canonical display, bitwise prefix matching, link-local RA, autonomous /64, fixed host ID, simulated DAD conflict and default router selection | Documentation space only. No embedded IPv4 syntax, privacy addresses, DHCPv6, lifetime countdown or full RA option processing |
+| IPv6 forwarding | Interface-scoped NS/NA, cache hits, one static route each way, connected delivery, hop decrement at both routers and per-exchange state | Distinct teaching model on the same fixed circuit. Gate uses fe80::1 on LAN and transit. Core uses fe80::2 on transit and fe80::1 on DMZ. Link-local setup is assumed. No wire frames, NUD timers, extension headers, fragmentation or dynamic IPv6 routing |
+| Family policy | Separate HTTPS and SSH exchanges per stack, independent allow modes and shared transit outage | Two sampled ports with a single analyst and server. No TLS negotiation, SSH session, arbitrary ACL language or universal isolation claim |
+
+Primary references cover [IPv6 addressing](https://www.rfc-editor.org/rfc/rfc4291.html#section-2.2), [canonical form](https://www.rfc-editor.org/rfc/rfc5952.html#section-4), [documentation space](https://www.rfc-editor.org/rfc/rfc3849.html), [neighbor and router discovery](https://www.rfc-editor.org/rfc/rfc4861.html#section-6.1.2), [SLAAC and DAD](https://www.rfc-editor.org/rfc/rfc4862.html#section-5.5.3) and [hop limits](https://www.rfc-editor.org/rfc/rfc8200.html#section-3).
+
+Run `node --test tests/sim_dual.cjs` and `python3 tests/verify_dual.py` from the repository root. The latter compares 1,290 values with Python's ipaddress library and checks 2,160 combinations against independently derived outcomes.
+
 ## Site edge commissioning · project version 7
 
 [Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/), export any existing draft, then choose **Commission site edge**. The fictional analyst needs HTTPS access to a plant DMZ historian even during a primary circuit outage. Two enterprise clients must simultaneously reach a public partner. The partner may access only the published HTTPS portal. Keep the OT cell isolated.
@@ -12,12 +33,13 @@ This browser-only, synthetic education workspace supplements the guided OT/IT Ar
 
 | Area | Implemented evidence | Boundaries and omissions |
 | --- | --- | --- |
+| Dual-stack exercise | Independent IPv4 and IPv6 policy, SLAAC, neighbor and return path checks | Fixed circuit above, separate from project files |
 | Projects 1–6 | Graph, IPv4, VLAN and ARP, resilience, services, and assurance exercises remain importable | Separate versions retain their own semantics. Opening v7 does not combine DHCP, TLS or sensor assessment with NAT. |
 | Static publication | Partner targets 198.51.100.9 via an ISP host route. Enterprise translates the destination before policy and restores the alias on replies. SSH must reach the enterprise denial. | One routed alias and one DMZ server. No proxy ARP, hairpin or dynamic address pool. |
 | Outbound PAT | Two clients share 198.51.100.1. Lowest free TCP port, per-peer tuple checks, rejection of new inbound SYNs, exhaustion, and opening/established reservations for 240/7440 virtual seconds | Fixed partner, fresh client port per probe. No UDP NAT, FIN lifecycle, live sockets or interoperable TCP implementation. Configuration changes start fresh state. |
 | Private routing | Five cold trials cover primary, primary transport cut, dual cut, restoration and primary tunnel disabled. Handshake and two synthetic messages must travel as outer envelopes in both directions on successful paths. | Floating next hop tracks physical availability only. A peer mismatch fails closed. No IKE, keys, encryption, timer convergence, session migration or real VPN. The WAN check covers modeled IPv4 frames on the named links. |
 | Policy | Each stage checks the peer, direct OT and lateral denials at the designated firewall. A separate inventory check rejects extra permits, unexpected data links and missing cell attachment. | Fixed named reference topology and sampled flows. The attachment check inspects configuration and link status. No claim of universal isolation or certification. |
-| Remaining fidelity gaps | Offline, deterministic, exportable teaching evidence | No vendor CLI or firmware, real RF, IPv6, BGP, full protocol stacks, wire capture, or Packet Tracer project compatibility. |
+| Remaining fidelity gaps | Offline, deterministic, exportable teaching evidence | No vendor CLI or firmware, real RF, general IPv6 topology editing, BGP, full protocol stacks, wire capture, or Packet Tracer project compatibility. |
 
 Run `node --test tests/sim_ipv4.test.cjs` and `python3 tests/verify_edge.py`. The latter derives expected policy, routing, path and frame outcomes independently for 1,728 combinations.
 
@@ -208,7 +230,7 @@ Run `node --test tests/sim_workspace.test.cjs tests/sim_ipv4.test.cjs tests/netw
 
 ## Fidelity boundaries
 
-Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. Version 4 adds the staged control-plane exercises described above. Version 5 adds synthetic application message events and local service state. Version 6 adds dedicated architecture assessments and record correlation. No version simulates physical packets, real STP or OSPF messaging, LAG, route recursion, ECMP, IPv6, IPv4 link-local addressing (169.254/16), general-purpose NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or wire-format application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. Outside v7's tracked private circuits, a cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
+Version 2 chooses a shortest VLAN path without MAC, ARP, tagged trunks or TCP state machines. Version 3 uses the Ethernet and handshake models above. Version 4 adds the staged control-plane exercises described above. Version 5 adds synthetic application message events and local service state. Version 6 adds dedicated architecture assessments and record correlation. No version simulates physical packets, real STP or OSPF messaging, LAG, route recursion, ECMP, arbitrary dual-stack topologies, IPv4 link-local addressing (169.254/16), general-purpose NAT, /31 or /32 interface schemes, packet timing, bit-level media, encryption or wire-format application payloads. Static forwarding selects the configured longest-prefix route and diagnoses unavailable next hops without automatically choosing less-specific alternatives. Outside v7's tracked private circuits, a cable-down event does not dynamically withdraw a connected/static route or trigger routing failover. Actual routers have additional route-admission and control-plane behavior. Policy state lives for one synthetic trace, including the final ACK for a successful v3 TCP exercise. A routed one-way flow reports only forward success. The selected path is not all possible network paths.
 
 Every piece of equipment is an abstract role. Outside commissioning, DNS, DHCP and NTP remain generic endpoints or service labels. Directory, backup, xIoT, cloud and AI are abstract roles. CMC, SIEM, XDR, FortiManager-like and other consoles are not branded vendor software. Physical media are labels, not vendor port compatibility. The existing guided labs remain the place for maintenance and standards workflows. No code emits packets or connects to real devices. Do not enter operational configurations; use fictional lab data. Real deployment requires approved site-specific maintenance and validation.
 

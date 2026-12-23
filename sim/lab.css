@@ -195,3 +195,16 @@ th{position:sticky;top:0;background:#0d1b2b;color:var(--muted)}
 #edge-lab .fine{font-size:13px;margin-bottom:0}
 #edge-error{margin:0}
 @media(max-width:900px){#edge-board{order:1}}
+
+#dual{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:16px;width:min(1120px,96vw);max-height:94dvh;padding:clamp(12px,2vw,26px)}
+#dual::backdrop{background:#030b14da}
+#dual-path,#dual-events{padding:14px;background:#071522;border:1px solid var(--line);border-radius:10px}
+#dual-path strong,#dual-score{color:var(--accent)}
+.dual-grid,#dual-fields,#dual-checks{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#dual-fields input,#dual-fields select{min-width:0;width:100%}
+#dual-checks{margin-top:16px;gap:6px}
+#dual-checks button{text-align:left;font-size:13px}
+#dual-checks button[aria-pressed=true]{outline:2px solid var(--accent);background:#204252}
+#dual-events{max-height:32vh;overflow:auto;font:13px/1.65 ui-monospace,monospace}
+@media(max-width:900px){.dual-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:540px){#dual-fields{grid-template-columns:minmax(0,1fr)}#dual section{padding:10px}}
