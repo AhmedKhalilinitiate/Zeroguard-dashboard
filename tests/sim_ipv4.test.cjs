@@ -174,3 +174,5 @@ require("./sim_services.cjs");
 
 // Defensive controls and evidence on the packet engine.
 require("./sim_assurance.cjs");
+
+require("./sim_edge.cjs");
