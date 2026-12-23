@@ -8,9 +8,22 @@ function pick(id,options){const s=$(id),v=s.value;s.replaceChildren(...options.m
 const choices=a=>a.map(x=>[x,x]),deviceChoices=a=>a.map(x=>[x.id,x.label+" · "+x.zone]);
 const endpoint=d=>["endpoint","console"].includes(m.roles[d.role]);
 const panels=window.ZGPanels?.({m,$,get,el,btn,pick,project:()=>t,changed,draw});
-const resilience=window.ZGResilienceUI?.({m,$,get,el,btn,pick,project:()=>t,changed,draw,download,
+const effective=()=>commission?.effective()??t;
+const commission=window.ZGServiceUI?.({m,$,get,el,btn,project:()=>t,changed,download,
+ open:project=>{
+  t=project;changed("Select a check to see its trace. Edit the service settings to resolve the fault.");
+  loadCase(t.cases[0]);
+ },
+ show:(step,invalidate)=>{
+  resilience?.exit();
+  if(invalidate){const expected=panels.expectation();results=null;panels.reset();panels.setExpectation(expected.expectEvent);}
+  const trace=step?.trace;
+  last=trace?{...trace,commission:true,query:trace,stage:step.title}:null;
+  panels.display(last,step?.tables);renderResults();
+ }});
+const resilience=window.ZGResilienceUI?.({m,$,get,el,btn,pick,project:()=>t,effective,changed,draw,download,
  show:(trace,name,tables)=>{
-  last=trace?{...trace,query:trace,stage:name}:null;
+  commission?.deselect();last=trace?{...trace,query:trace,stage:name}:null;
   panels.display(last,tables);renderResults();
  }});
 function saveDraft(){try{localStorage.setItem("zg-workspace-v1",JSON.stringify(t));}catch{}}
@@ -40,7 +53,10 @@ function draw(){const selected=panels?.selected();const map=$("map"),by=new Map(
 }
 $("map").onpointermove=e=>{if(!drag)return;const map=$("map"),r=map.getBoundingClientRect(),d=t.devices.find(x=>x.id===drag);if(!d||!r.width||!r.height)return;d.x=Math.round(Math.max(65,Math.min(895,(e.clientX-r.left)/r.width*960)));d.y=Math.round(Math.max(30,Math.min(570,(e.clientY-r.top)/r.height*600)));draw();};
 $("map").onpointerup=$("map").onpointercancel=()=>{if(drag){drag=null;saveDraft();}};
-function render(){resilience?.reset();panels?.reset();draw();$("summary").textContent=t.devices.length+" devices · "+t.links.length+" links";
+function render(){commission?.reset();resilience?.reset();
+ for(const id of ["src-rule","dst-rule"])$(id).hidden=t.version!==5;
+ if(t.version===5)for(const id of ["rule-src","rule-dst"])pick(id,[["","Any endpoint"],...deviceChoices(t.devices.filter(endpoint))]);
+ panels?.reset();draw();$("summary").textContent=t.devices.length+" devices · "+t.links.length+" links";
  for(const id of ["link-from","link-to"])pick(id,deviceChoices(t.devices));
  for(const id of ["from","to"])pick(id,deviceChoices(t.devices.filter(endpoint)));
  pick("policy-device",deviceChoices(t.devices.filter(d=>m.roles[d.role]==="policy")));
@@ -48,7 +64,7 @@ function render(){resilience?.reset();panels?.reset();draw();$("summary").textCo
  $("links").replaceChildren(...t.links.map(l=>{const box=el("div",l.id+" · "+l.a+" → "+l.b+" · "+l.kind+" / "+l.medium+(t.version>=3?"":" / "+l.vlan)+" ");box.className="link-row";box.append(btn(l.up?"Disconnect":"Reconnect",()=>{l.up=!l.up;changed("Link state changed.");}),btn("Remove",()=>{m.removeLink(t,l.id);changed("Link and dependent interface, route or test references removed.");}));if(l.kind==="data"&&t.version<3){const v=document.createElement("input");v.type="number";v.min=1;v.max=4094;v.value=l.vlan;v.setAttribute("aria-label","VLAN for cable "+l.id);box.append(v,btn("Apply cable VLAN",()=>{try{m.setLinkVlan(t,l.id,v.value);changed("Cable VLAN changed; IPv4 configuration retained.");}catch(e){note(e.message);}}));}return box;}));
  renderRules();renderIP();renderResults();
 }
-function renderRules(){const d=t.devices.find(x=>x.id===get("policy-device"));$("rules").replaceChildren(...(d?.rules||[]).map((r,i)=>{const box=el("div",(i+1)+". "+r.from+" → "+r.to+" · "+r.service+" · "+r.action+" ");box.append(btn("Move up",()=>{if(i){[d.rules[i],d.rules[i-1]]=[d.rules[i-1],d.rules[i]];changed("Policy order changed.");}}),btn("Delete",()=>{d.rules.splice(i,1);changed("Rule deleted.");}));return box;}));}
+function renderRules(){const d=t.devices.find(x=>x.id===get("policy-device"));$("rules").replaceChildren(...(d?.rules||[]).map((r,i)=>{const box=el("div",(i+1)+". "+r.from+(r.source?" ("+r.source+")":"")+" → "+r.to+(r.destination?" ("+r.destination+")":"")+" · "+r.service+" · "+r.action+" ");box.append(btn("Move up",()=>{if(i){[d.rules[i],d.rules[i-1]]=[d.rules[i-1],d.rules[i]];changed("Policy order changed.");}}),btn("Delete",()=>{d.rules.splice(i,1);changed("Rule deleted.");}));return box;}));}
 function report(r){const box=el("div");box.className="result"+(r.reason==="delivered"?"":" bad");box.append(el("h3",(r.stage?r.stage+" · ":"")+r.query.from+" → "+r.query.to+" · "+r.query.service),el("strong",r.reason.toUpperCase()+" · "+r.why),el("p",r.steps.join(" → ")));for(const e of r.events)box.append(el("p",(e.direction?e.direction+" · ":"")+e.device+" · "+e.action+" · "+e.detail));for(const e of r.telemetry)box.append(el("p",e.collector+" received "+e.device+" · "+e.action));if(r.routeDecisions?.length){box.append(el("h3","Forwarding decisions"));for(const d of r.routeDecisions)box.append(el("p",d.direction+" · "+d.device+" · "+d.type+" "+d.prefix+" via "+d.nextHop+" · "+d.egress+(d.metric?" · cost "+d.metric:"")));}if(r.returnSteps?.length)box.append(el("h3","Reply · "+r.returnReason),el("p",r.returnSteps.join(" → ")));return box;}
 function loadCase(c){
  $("from").value=c.from;$("to").value=c.to;$("service").value=c.service;$("want").value=c.want;
@@ -74,7 +90,7 @@ pick("role",Object.entries(m.roles).map(([r,type])=>[r,r+" · "+type]));pick("zo
 $("policy-device").onchange=renderRules;
 form("device-form",()=>{const n=t.devices.length;m.addDevice(t,{id:get("device-id"),label:get("device-label"),zone:get("zone"),vlan:t.version>=2?10:Number(get("device-vlan")),role:get("role"),x:90+n%6*150,y:85+Math.floor(n/6)%7*75});changed("Device added.");});
 form("link-form",()=>{m.addLink(t,{id:nextId(),a:get("link-from"),b:get("link-to"),kind:get("kind"),medium:get("medium"),vlan:Number(get("link-vlan"))});changed("Link connected.");});
-form("policy-form",()=>{const d=t.devices.find(x=>x.id===get("policy-device"));if(!d||d.rules.length>=50)throw Error("Choose a gateway with room for a rule.");d.rules.push(m.validateRule({from:get("rule-from"),to:get("rule-to"),service:get("rule-service"),action:get("rule-action")}));changed("Rule added.");});
+form("policy-form",()=>{const d=t.devices.find(x=>x.id===get("policy-device"));if(!d||d.rules.length>=50)throw Error("Choose a gateway with room for a rule.");d.rules.push(m.validateRule({from:get("rule-from"),to:get("rule-to"),service:get("rule-service"),action:get("rule-action"),...(t.version===5&&get("rule-src")?{source:get("rule-src")}:{}),...(t.version===5&&get("rule-dst")?{destination:get("rule-dst")}:{})},t.version));changed("Rule added.");});
 
 const router=d=>["l3","policy"].includes(m.roles[d.role]);
 const addressable=d=>endpoint(d)||router(d);
@@ -106,7 +122,8 @@ function renderIP(){
  $("jump-ip").hidden=!ipv4;
  $("vlan-caption").textContent=t.version>=3?"Initial bridge access VLAN":"VLAN";
  $("suite-help").textContent=t.version>=3?"Cold start for each test. Use Load to replay a case in the interactive session.":"Save expected outcomes to test the design after edits.";
- $("model-mode").textContent=t.version===4?"Resilience v4 · Per-VLAN spanning tree and single-domain link-state routing.":t.version>=3?"Ethernet v3 · Access and trunk ports, MAC learning, ARP and routed IPv4.":ipv4?"Routed IPv4 project · per-cable-end interfaces, connected/static routes and separate reply checks.":"Abstract project · graph-only forward tracing; use a Routed example or New IPv4 topology to validate addressing and return paths.";
+ if(t.version===5)$("suite-help").textContent="Network checks use the current DHCP lease. Run commissioning first. Trace a flow checks transport only.";
+ $("model-mode").textContent=t.version===5?"Services v5 · "+t.commission.site+" · "+t.commission.name+" · Local simulation":t.version===4?"Resilience v4 · Per-VLAN spanning tree and single-domain link-state routing.":t.version>=3?"Ethernet v3 · Access and trunk ports, MAC learning, ARP and routed IPv4.":ipv4?"Routed IPv4 project · per-cable-end interfaces, connected/static routes and separate reply checks.":"Abstract project · graph-only forward tracing; use a Routed example or New IPv4 topology to validate addressing and return paths.";
  $("ip-config").hidden=$("ip-flow").hidden=!ipv4;$("legacy-vlan").hidden=ipv4;$("device-vlan").disabled=ipv4;
  pick("want",choices(ipv4?["delivered","policy","control","offline","design","address","neighbor","route","return","loop",...(t.version>=3?["ttl","refused"]:[])]:["delivered","policy","control","path","offline","design"]));
  if(!ipv4)return;
@@ -129,12 +146,12 @@ form("interface-form",()=>{m.setInterface(t,get("ip-device"),get("ip-link"),{ip:
 form("route-form",()=>{m.addRoute(t,get("route-device"),{network:get("route-network"),prefix:get("route-prefix"),nextHop:get("route-next-hop"),link:get("route-link")});changed("Static route added.");});
 
 const flow=()=>({from:get("from"),to:get("to"),service:get("service"),marker:$("marker").checked,authorized:$("authorized").checked,want:get("want"),...(t.version>=3?{ttl:Number(get("ttl")),...panels.expectation()}:{}),...(t.version>=2?{sourceInterface:get("source-interface"),targetInterface:get("target-interface"),reply:$("reply").checked}:{})});
-form("flow-form",()=>{resilience?.exit();const c=flow();last={...m.run(t,c,panels?.session()),query:c};if(t.version>=3)panels.display(last);draw();renderResults();});
+form("flow-form",()=>{resilience?.exit();commission?.deselect();const c=flow();last={...m.run(effective(),c,panels?.session()),query:c};if(t.version>=3)panels.display(last);draw();renderResults();});
 $("add-case").onclick=()=>{try{m.addCase(t,flow());changed("Acceptance test saved.");}catch(e){note(e.message);}};
-$("run-cases").onclick=()=>{resilience?.exit();results=m.acceptance(t);renderResults();note(results.length?"Acceptance suite completed.":"Add at least one expected flow before evaluating.");};
+$("run-cases").onclick=()=>{resilience?.exit();results=m.acceptance(effective());renderResults();note(results.length?"Acceptance suite completed.":"Add at least one expected flow before evaluating.");};
 function download(name,payload){const u=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 $("save").onclick=()=>download("zeroguard-topology.json",t);
-$("evidence").onclick=()=>{if(results?.length)download("zeroguard-acceptance.json",{model:t.version===4?"ZG synthetic resilience v4 · steady state":t.version>=3?"ZG synthetic Ethernet v3 · independent cold starts":t.version>=2?"ZG synthetic IPv4 request/reply v2":"ZG synthetic forward flow v1",generatedAt:new Date().toISOString(),topology:m.copy(t),results});};
+$("evidence").onclick=()=>{if(results?.length)download("zeroguard-acceptance.json",{model:t.version===5?"ZG v5 network checks · current DHCP lease":t.version===4?"ZG synthetic resilience v4 · steady state":t.version>=3?"ZG synthetic Ethernet v3 · independent cold starts":t.version>=2?"ZG synthetic IPv4 request/reply v2":"ZG synthetic forward flow v1",generatedAt:new Date().toISOString(),topology:m.copy(t),...(t.version===5?{runtimeInterfaces:effective().devices.find(d=>d.id===t.commission.bindings.client)?.interfaces}:{}),results});};
 $("load").onchange=async e=>{try{const f=e.target.files[0];if(!f||f.size>5*1024*1024)throw Error("Select a JSON project at most 5 MiB.");const project=m.parse(JSON.parse(await f.text()));if(!window.confirm("Replace the workspace with this validated project? Export first to retain it."))return;t=project;changed("Project validated and imported.");if(t.cases.length)loadCase(t.cases[0]);}catch(err){note(err.message);}finally{e.target.value="";}};
 for(const id of ["resilience","resilience-blank","resilience-upgrade"])$(id).onclick=()=>{
  if(!window.confirm("Replace the current draft? Export first to keep it. Resilience projects use a new forwarding model."))return;

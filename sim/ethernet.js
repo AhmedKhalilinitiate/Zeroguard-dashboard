@@ -207,9 +207,13 @@ function simulation(t, by, key = session(), control = null) {
       const id = d.id, incoming = end(ingress,id);
       if (incoming.mode === "untagged") {
         const inbound = d.interfaces.find(i => i.link === ingress.id);
+        if (protocol==="DHCP") {
+          if (id===target && ingress.id===packet.receiverLink) matches.push({...q,iface:inbound});
+          continue;
+        }
         if (!inbound) continue;
         if (broadcast && inbound.ip === iface.ip) conflict = true;
-        if (broadcast && s.arp.has(arpKey(id,ingress.id,iface.ip)))
+        if (protocol==="ARP request" && s.arp.has(arpKey(id,ingress.id,iface.ip)))
           remember(id,ingress.id,iface.ip,src,direction);
         if (inbound.ip === target && (broadcast || mac(id,ingress.id) === dst)) {
           matches.push({...q,iface:inbound});
@@ -270,7 +274,7 @@ function simulation(t, by, key = session(), control = null) {
       flush(key,"both");
       const why = origin.id+": duplicate IP "+(conflict ? iface.ip : target)+" in the broadcast domain.";
       log("conflict",origin.id,why,attrs);
-      return {reason:"neighbor",why};
+      return {reason:"neighbor",why,conflict:true};
     }
     if (!matches.length) return failure || {reason:"neighbor",why:origin.id+": no reachable "+target+" on "+iface.link+". Inspect access membership, allowed VLANs and power."};
     return {match:matches[0]};
@@ -301,7 +305,12 @@ function simulation(t, by, key = session(), control = null) {
     }
     return send(node,iface,dst,"IPv4",target,direction,packet,inspect);
   }
-  return {resolve,log,result,sequence,control};
+  function localBroadcast(node,iface,target,protocol,fields,inspect){
+    const response=send(node,iface,BROADCAST,protocol,target,"local",fields,inspect);
+    if(response.reason && (protocol!=="ARP probe" || response.reason!=="neighbor"))log("drop",node.id,response.why,{protocol,link:iface.link});
+    return response;
+  }
+  return {resolve,log,result,sequence,control,localBroadcast};
 }
 const api = {configure,end,mac,describe,mismatch,session,tables,advance,flush,simulation,MAC_AGE,ARP_AGE};
 if (typeof module === "object" && module.exports) module.exports = api;

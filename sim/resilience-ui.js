@@ -1,6 +1,6 @@
 (function(root){
 "use strict";
-root.ZGResilienceUI=function({m,$,get,el,btn,pick,project,changed,draw,show,download}){
+root.ZGResilienceUI=function({m,$,get,el,btn,pick,project,effective,changed,draw,show,download}){
  let live=null,current=null,exercise=null,blocked=new Set();
  const cables=()=>project().links.filter(l=>l.kind==="data");
  function table(id,labels,rows){
@@ -69,7 +69,7 @@ root.ZGResilienceUI=function({m,$,get,el,btn,pick,project,changed,draw,show,down
  $("drill-form").onsubmit=e=>{
   e.preventDefault();
   try{
-   exercise=m.drill(project(),get("cut"),Number(get("drill-case")));
+   exercise=m.drill(effective(),get("cut"),Number(get("drill-case")));
    $("drill-view").hidden=false;$("drill-export").disabled=false;
    $("drill-outcome").textContent=exercise.pass?"PASS · Alternate path verified":"FAIL · "+exercise.faults.join(" ");
    $("drill-outcome").className=exercise.pass?"mint":"amber";
@@ -82,8 +82,8 @@ root.ZGResilienceUI=function({m,$,get,el,btn,pick,project,changed,draw,show,down
   }catch(err){exit();$("drill-hint").textContent=err.message;}
  };
  $("drill-export").onclick=()=>{
-  if(exercise)download("zeroguard-resilience.json",{model:"ZeroGuard v4 synthetic convergence snapshots",
-   generatedAt:new Date().toISOString(),topology:m.copy(project()),exercise});
+  if(exercise)download("zeroguard-resilience.json",{model:"ZeroGuard v"+project().version+" synthetic convergence snapshots",
+   generatedAt:new Date().toISOString(),topology:m.copy(project()),...(project().version===5?{runtimeInterfaces:effective().devices.find(d=>d.id===project().commission.bindings.client)?.interfaces}:{}),exercise});
  };
  function syncBridge(){
   $("priority").value=project().devices.find(d=>d.id===get("bridge"))?.priority??"";
@@ -110,7 +110,7 @@ root.ZGResilienceUI=function({m,$,get,el,btn,pick,project,changed,draw,show,down
  configure("bridge-form",()=>m.setPriority(project(),get("bridge"),Number(get("priority"))));
  configure("metric-form",()=>m.setConvergence(project(),get("metric-link"),Number(get("metric")),get("routing")));
  function reset(){
-  const t=project(),active=t.version===4;
+  const t=project(),active=t.version>=4;
   $("resilience-upgrade").hidden=t.version!==3;
   for(const id of ["exercise","control-plane","res-key"])$(id).hidden=!active;
   clear();current=live=null;
