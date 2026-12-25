@@ -9,17 +9,17 @@
 <script defer src="services.js?v=7"></script>
 <script defer src="assurance.js?v=7"></script>
 <script defer src="edge.js?v=7"></script>
-<script defer src="design.js?v=11"></script>
-<script defer src="engine.js?v=11"></script>
+<script defer src="design.js?v=12"></script>
+<script defer src="engine.js?v=12"></script>
 <script defer src="panels.js?v=9"></script>
 <script defer src="resilience-ui.js?v=7"></script>
 <script defer src="service-ui.js?v=7"></script>
 <script defer src="assurance-ui.js?v=7"></script>
 <script defer src="edge-ui.js?v=7"></script>
-<script defer src="design-ui.js?v=11"></script>
+<script defer src="design-ui.js?v=12"></script>
 <script defer src="maintenance.js?v=10"></script>
 <script defer src="maintenance-ui.js?v=10"></script>
-<script defer src="ui.js?v=11"></script>
+<script defer src="ui.js?v=12"></script>
 <script defer src="dual.js?v=8"></script>
 <script defer src="dual-ui.js?v=8"></script>
 </head>
@@ -31,6 +31,7 @@
 </header>
 <main>
  <nav class="toolbar" aria-label="Scenarios">
+  <button id="mirror-start">Troubleshoot port mirroring</button>
   <button id="scope-start">Restrict OT access</button>
   <button id="change-example">OT firewall change</button>
   <button class="primary" id="dual-start">Commission dual stack</button>
@@ -176,6 +177,10 @@
    </section>
    <section id="design" hidden>
     <h2>Architecture coverage</h2>
+    <details id="capture-settings" hidden><summary>Monitor a cable and direction</summary>
+     <p class="fine">Receive and transmit are relative to the mirror source. Apply settings before running coverage. New requirements pin the selected cable. A TCP allow needs the request, reply and ACK. A denial needs the forward frame only.</p>
+     <div id="capture-list"></div>
+    </details>
     <p>Choose endpoints, interfaces and a TCP service or ICMP in <b>Trace a flow</b> above. Require a decision here. Probes use TTL 64, replies, no marker and no access approval.</p>
     <div class="design-grid">
      <label>Expected decision<select id="design-action"><option value="allow">Allow and return</option><option value="deny">Deny forward</option></select></label>

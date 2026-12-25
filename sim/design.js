@@ -13,18 +13,19 @@ function install(m){
   requireValue(supported(t)&&Array.isArray(items)&&items.length<=32,"Use up to 32 architecture requirements on Ethernet or resilience projects.");
   const seen=new Set(),actions=new Map();
   return items.map(x=>{
-   requireValue(x&&Object.keys(x).length===keys.length+Number(Object.hasOwn(x,"exact"))&&keys.every(k=>Object.hasOwn(x,k)),"Incomplete or unknown architecture fields.");
+   requireValue(x&&Object.keys(x).length===keys.length+Number(Object.hasOwn(x,"exact"))+Number(Object.hasOwn(x,"capturePort"))&&keys.every(k=>Object.hasOwn(x,k)),"Incomplete or unknown architecture fields.");
    requireValue(!Object.hasOwn(x,"exact")||typeof x.exact==="boolean","Exact policy must be boolean.");
    const {from,to,sourceInterface:a,targetInterface:b,service,action,gate,sourceZone,targetZone,mirror,sensor}=x;
    requireValue([from,to,gate].every(id)&&new Set([from,to,gate]).size===3&&[a,b].every(v=>v===""||id(v)),"Choose distinct endpoints and a policy gateway.");
    requireValue(services.includes(service)&&["allow","deny"].includes(action)&&[sourceZone,targetZone].every(z=>m.zones.includes(z)),"Invalid service, zone or expected decision.");
    requireValue(mirror===""&&sensor===""||id(mirror)&&id(sensor)&&![from,to,gate,mirror].includes(sensor),"Choose both a mirror source and a passive sensor, or neither.");
+   requireValue(!Object.hasOwn(x,"capturePort")||sensor&&id(x.capturePort),"A pinned capture needs a sensor and valid cable ID.");
    const flow=JSON.stringify([from,to,a,b,service]);
    requireValue(!actions.has(flow)||actions.get(flow)===action,"Conflicting decisions for one exchange.");
    actions.set(flow,action);
    const key=JSON.stringify([flow,gate,mirror,sensor]);
    requireValue(!seen.has(key),"Remove the existing requirement for this exchange before replacing it.");seen.add(key);
-   return {...Object.fromEntries(keys.map(k=>[k,x[k]])),...(Object.hasOwn(x,"exact")?{exact:x.exact}:{})};
+   return {...Object.fromEntries(keys.map(k=>[k,x[k]])),...(Object.hasOwn(x,"exact")?{exact:x.exact}:{}),...(x.capturePort?{capturePort:x.capturePort}:{})};
   });
  }
  function add(t,{from,to,sourceInterface="",targetInterface="",service,action,gate,mirror="",sensor="",exact=false}){
@@ -36,6 +37,11 @@ function install(m){
   requireValue(role(t,gate)==="policy","Select a policy gateway.");
   requireValue(!sensor||role(t,sensor)==="sensor"&&device(t,mirror)&&!["sensor","hostcontrol"].includes(role(t,mirror)),"Select a forwarding device or endpoint and a passive sensor.");
   const x={from,to,sourceInterface,targetInterface,service,action,gate,mirror,sensor,sourceZone:a.zone,targetZone:b.zone};
+  const capture=t.links.find(l=>l.kind==="mirror"&&l.a===mirror&&l.b===sensor)?.capture;
+  if(capture){
+   requireValue(capture.port,"Repair the disconnected capture before adding this requirement.");
+   x.capturePort=capture.port;
+  }
   if(exact!==false)x.exact=exact;
   t.requirements=validate(t,[...(t.requirements||[]),x]);
  }
@@ -58,8 +64,10 @@ function install(m){
   if(!outcome)errors.push(trace.reason+" · "+trace.why);
   const decisions=[],copies=[];
   const mirrorLink=sensor&&t.links.find(l=>l.kind==="mirror"&&l.a===mirror&&l.b===sensor&&l.up);
-  const wired=mirrorLink&&role(t,sensor)==="sensor"&&device(t,sensor)?.online;
-  if(sensor&&!wired)errors.push("Check active mirror "+mirror+" → "+sensor+" and sensor power.");
+  const portOK=!x.capturePort||mirrorLink?.capture?.port===x.capturePort;
+  if(!portOK)errors.push("Expected capture on "+mirror+" / "+x.capturePort+". Restore the named port.");
+  const wired=portOK&&mirrorLink&&role(t,sensor)==="sensor"&&device(t,sensor)?.online;
+  if(sensor&&portOK&&!wired)errors.push("Check active mirror "+mirror+" → "+sensor+" and sensor power.");
   for(const [direction,path=[],links=[]] of legs){
    // Only count an IPv4 frame on the selected path, never ARP or a flooded side copy.
    function frameAt(node){
@@ -77,7 +85,17 @@ function install(m){
     const other=packets.find(p=>p.direction===direction&&p.action==="deny"&&role(t,p.device)==="policy");
     errors.push(direction+" · expected "+action+" at "+gate+(other?", denied at "+other.device:ingress?", decision absent":", no matching ingress frame"));
    }
-   if(wired){
+   if(wired&&mirrorLink.capture){
+    const {port,direction:mode}=mirrorLink.capture;
+    const j=links.indexOf(port);
+    const frame=j<0?null:packets.find(p=>p.action==="frame"&&p.protocol==="IPv4"&&p.direction===direction&&
+     p.link===port&&p.device===path[j]&&p.peer===path[j+1]&&p.service===x.service);
+    const copy=frame&&packets.find(p=>p.action==="copied"&&p.sourceFrame===frame.n&&p.device===sensor&&
+     p.mirror===mirrorLink.id&&p.source===mirror&&p.direction===direction);
+    if(copy)copies.push({direction,frame:frame.n,link:port,mirror:mirrorLink.id,source:mirror,sensor,side:copy.side,event:copy.n});
+    else if(direction==="forward"||delivery)errors.push(direction+" · "+sensor+" missed "+mirror+" "+mode+" on "+(port||"removed port")+
+     (frame?". Check capture direction.":". Check selected path and cable."));
+   }else if(wired){
     const frame=frameAt(mirror);
     if(frame)copies.push({direction,frame:frame.n,link:frame.link,mirror:mirrorLink.id,source:mirror,sensor});
     else if(direction==="forward"||delivery)errors.push(direction+" · no selected-path frame at "+mirror+" for "+sensor+".");
@@ -99,7 +117,7 @@ function install(m){
    return {direction,sent:true,source:p.sourceIP,destination:p.destinationIP,transport:p.transport,
     sourcePort:p.sourcePort??null,destinationPort:p.destinationPort??null,flags:p.flags??null};
   });
-  const row={requirement:x,policy,broad,exchange,pass:outcome&&enforced&&visible!==false&&!errors.length,outcome,enforced,visible,
+  const row={requirement:x,...(mirrorLink?.capture?{capture:{...mirrorLink.capture}}:{}),policy,broad,exchange,pass:outcome&&enforced&&visible!==false&&!errors.length,outcome,enforced,visible,
    reason:trace.reason,errors,decisions,copies,path:trace.path,reply:trace.returnPath,ack:trace.ackPath||[]};
   return {row,trace:{...trace,query},tables:m.eth.tables(session)};
  }
@@ -126,7 +144,14 @@ function install(m){
   add(t,{...flow,from:"plc",mirror:"",sensor:"",action:"deny"});
   return t;
  }
- return {format,supported,services,validate,add,run,bundle,replay,exercise};
+ function mirrorExercise(){
+  const t=m.resiliencePreset();
+  m.setCapture(t,"span",{port:"operator",direction:"rx"});
+  for(const [service,action] of [["HTTPS","allow"],["SSH","deny"]])
+   add(t,{from:"hmi",to:"history",gate:"edge",service,action,mirror:"west",sensor:"sensor"});
+  return t;
+ }
+ return {format,supported,services,validate,add,run,bundle,replay,exercise,mirrorExercise};
 }
 if(typeof module==="object"&&module.exports)module.exports=install;
 else root.ZGDesign=install;
