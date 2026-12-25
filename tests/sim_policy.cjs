@@ -15,3 +15,22 @@ test("selector mistakes cannot broaden a rule during import",()=>{
  }
  const t=m.design.exercise();t.requirements[0].exact="false";assert.throws(()=>m.parse(t));
 });
+test("exact denial requires explicit enforcement and survives project replay",()=>{
+ const t=m.design.exercise();rules(t).shift();
+ t.requirements[1].exact=true;
+ assert.equal(m.design.run(t).evidence.rows[1].pass,false);
+ rules(t).push({...rules(t)[0],source:"plc",action:"deny"});
+ assert.ok(m.design.replay(m.design.bundle(t)).result.evidence.pass);
+ m.removeDevice(t,"plc");
+ assert.equal(rules(t).length,1);
+ assert.equal(m.design.run(m.parse(t)).evidence.rows[1].pass,false);
+});
+test("Ethernet selectors survive upgrade, mismatched zones warn, partial overlap stays actionable",()=>{
+ const t=m.ethernetPreset(),r=rules(t);
+ r[0].source="hmi";r[0].destination="history";
+ r.push({from:"OT",to:"DMZ",service:"HTTPS",action:"deny"});
+ assert.deepEqual(m.policyReview(t,"edge"),[[],[]]);
+ assert.deepEqual(rules(m.toResilience(t)),r);
+ t.devices.find(d=>d.id==="hmi").zone="IT";
+ assert.match(m.policyReview(t,"edge")[0][0],/zone/);
+});
