@@ -2,6 +2,22 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Restrict OT access · editable endpoint policy
+
+[Open the workspace](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/) and export your draft before selecting **Restrict OT access**. The operator HMI and the line PLC share a zone. Only the HMI should reach the historian over HTTPS.
+
+1. In **Architecture coverage**, inspect both failures. The HMI connects through a broad permit and the PLC also connects. Both exchanges are synthetic.
+2. Follow **Review policy order**. Rule 1 covers every match of rule 2. Move the HMI-specific rule up and rerun coverage. The HMI now uses the intended rule, but the PLC still matches the remaining broad permit.
+3. Delete the zone-wide permit and rerun. Expect 2/2. Inspect the HMI handshake, the mirror evidence and the PLC denial. Export the project and evidence for replay.
+
+**Editable scope.** Ethernet and resilience projects (v3/v4) now accept source and destination device IDs alongside zone, service and action. IDs are simulated endpoint identities. A device-specific rule still requires its zone conditions to match. Removing an endpoint removes rules referencing it. Review remaining permits after removal. Existing v1/v2 models retain zone rules and v5–7 keep their scenario behavior.
+
+**Exact checks.** Enable the explicit-rule checkbox when adding a requirement to demand both IDs, both exact zones, service and action in the first matching rule at the selected gateway. Default deny satisfies an ordinary deny probe but fails an exact deny check. Other policy devices on that path need separate requirements. Pair positive probes with unwanted peer flows. A passing sample cannot prove global isolation.
+
+**Review limits.** The warning identifies full containment by a single earlier rule. It does not combine multiple rules or prove reachability. Rule fields outside the supported schema are rejected in v3/v4 to prevent misspelled selectors silently widening a permit. Projects without exact checks keep their existing evaluation.
+
+Run `node --test tests/sim_policy.cjs` and `python3 tests/verify_policy.py` for the focused regressions and independent decision table. With Python Playwright and Chromium installed, run `python3 tests/browser_policy.py` from the repository root. Set `CHROMIUM` to select a browser binary. Add `--live` to compare published resources with the checkout before exercising them.
+
 ## Firewall change rehearsal · editable Ethernet and resilience projects
 
 [Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/) and export your draft before choosing **OT firewall change**. This loads an editable six-device plant design. For your own v3/v4 topology, use **Architecture coverage → Rehearse firewall change**. Rehearsals run on a private copy of the current project. Export the change report before closing, resetting or reloading.

@@ -37,9 +37,11 @@ function addDevice(t,d){
 }
 function validateRule(r,version=1){
  if(!r||!["allow","deny"].includes(r.action)||!["any",...zones].includes(r.from)||!["any",...zones].includes(r.to)||!["any",...services].includes(r.service))invalid("Invalid policy rule.");
+ if((version===3||version===4)&&Object.keys(r).some(k=>!["from","to","service","action","source","destination"].includes(k)))
+  invalid("Unknown policy field. Check source and destination selectors.");
  const rule={from:r.from,to:r.to,service:r.service,action:r.action};
  for(const key of ["source","destination"])if(r[key]!==undefined){
-  if(![5,6,7].includes(version)||!idOK(r[key]))invalid("Endpoint policy selectors require a service, assurance or edge project and valid IDs.");
+  if(![3,4,5,6,7].includes(version)||!idOK(r[key]))invalid("Endpoint policy selectors require project version 3 or later and valid IDs.");
   rule[key]=r[key];
  }
  return rule;
@@ -98,9 +100,11 @@ function parse(raw){
  }
  raw.cases.forEach(c=>addCase(t,c));
  if(raw.requirements!==undefined)t.requirements=api.design.validate(t,raw.requirements);
- if(t.version>=5){
+ if(t.version>=3){
   for(const d of t.devices)for(const rule of d.rules)for(const id of [rule.source,rule.destination])
    if(id&&!t.devices.some(endpoint=>endpoint.id===id&&isEndpoint(endpoint)))invalid("Unknown policy endpoint.");
+ }
+ if(t.version>=5){
   if(t.version===5)t.commission=api.lab.validate(t,raw.commission);
   else if(t.version===6)t.assurance=api.assurance.validate(t,raw.assurance);
   else t.edge=api.edge.validate(raw.edge);
@@ -310,7 +314,7 @@ function removeLink(t,id){
  t.cases=t.cases.filter(c=>c.expectEvent?.link!==id);
 }
 function removeDevice(t,id){
- if(t.version>=5)for(const d of t.devices)d.rules=d.rules.filter(r=>r.source!==id&&r.destination!==id);
+ if(t.version>=3)for(const d of t.devices)d.rules=d.rules.filter(r=>r.source!==id&&r.destination!==id);
  if(t.version===5)for(const key of Object.keys(t.commission.bindings))
   if(t.commission.bindings[key]===id)t.commission.bindings[key]="";
  for(const l of [...t.links])if(l.a===id||l.b===id)removeLink(t,l.id);
@@ -784,7 +788,24 @@ function drill(project,id,index=0){
  if(stages.some(x=>x.checks.some(c=>c.omitted)))faults.push("Packet evidence was truncated.");
  return {link:id,index,stages,guards,pass:faults.length===0,faults};
 }
-const api={resiliencePreset,drill,toResilience,setPriority,setConvergence,controlPlane,eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
+// Conservative pairwise containment. A zone selector is independent of an ID.
+function policyReview(t,id){
+ const rules=t.devices.find(d=>d.id===id&&roles[d.role]==="policy")?.rules||[];
+ return rules.map((rule,i)=>{
+  const issues=[];
+  for(const [key,zone] of [["source","from"],["destination","to"]]){
+   if(!rule[key])continue;
+   const d=t.devices.find(n=>n.id===rule[key]&&isEndpoint(n));
+   if(!d||rule[zone]!=="any"&&d.zone!==rule[zone])issues.push("Check "+key+" device and zone.");
+  }
+  if(rule.source&&rule.source===rule.destination)issues.push("Identical endpoints cannot form a flow.");
+  const prior=rules.findIndex((r,j)=>j<i&&["from","to","service"].every(k=>r[k]==="any"||r[k]===rule[k])&&
+   ["source","destination"].every(k=>!r[k]||r[k]===rule[k]));
+  if(prior>=0)issues.push("Shadowed by rule "+(prior+1)+" ("+rules[prior].action+").");
+  return issues;
+ });
+}
+const api={policyReview,resiliencePreset,drill,toResilience,setPriority,setConvergence,controlPlane,eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
 const designModule=typeof module==="object"&&module.exports?require("./design.js"):root.ZGDesign;
 if(designModule)api.design=designModule(api);
 if(edgeModule)api.edge=edgeModule({m:api,ipNumber,unicast,net});
