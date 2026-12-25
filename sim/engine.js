@@ -67,7 +67,35 @@ function addLink(t,l){
   Object.assign(link,convergence.settings(t,link,l.cost===undefined?10:l.cost,l.routing===undefined?"off":l.routing,isRouter));
   convergence.vlans([...t.links,link]);
  }else if(l.cost!==undefined||l.routing!==undefined)invalid("Convergence settings require resilience data cables.");
+ if(l.capture!==undefined)link.capture=captureSettings(t,link,l.capture);
  t.links.push(link);
+}
+function captureSettings(t,link,c){
+ const by=id=>t.devices.find(d=>d.id===id);
+ if(![3,4].includes(t.version)||link?.kind!=="mirror"||roles[by(link.b)?.role]!=="sensor"||
+    isObserver(by(link.a)))invalid("Choose an Ethernet or resilience mirror to an IDS, NDR or TAP.");
+ if(!c||Object.keys(c).length!==2||!Object.hasOwn(c,"port")||!Object.hasOwn(c,"direction")||
+    !["rx","tx","both"].includes(c.direction)||typeof c.port!=="string"||
+    (c.port!==""&&!attached(dataCable(t,c.port),link.a)))invalid("Select an attached data cable and capture direction.");
+ return {port:c.port,direction:c.direction};
+}
+function setCapture(t,id,settings){
+ const l=t.links.find(x=>x.id===id),v=captureSettings(t,l,settings);
+ l.capture=v;
+}
+function captureFrames(t,lan,c){
+ const active=t.links.filter(l=>l.capture?.port&&l.up&&t.devices.some(d=>d.id===l.b&&d.online));
+ if(!active.length)return;
+ lan.listen(p=>{
+  for(const l of active){
+   if(l.capture.port!==p.link)continue;
+   const side=p.device===l.a?"tx":p.peer===l.a?"rx":null;
+   if(!side||l.capture.direction!=="both"&&side!==l.capture.direction)continue;
+   const meta={direction:p.direction,sourceFrame:p.n,mirror:l.id,port:p.link,side,source:l.a};
+   lan.log("copied",l.b,l.a+" "+side+" on "+p.link+" · frame #"+p.n+" via "+l.id,meta);
+   if(c.marker===true&&p.direction==="forward")lan.log("alert",l.b,"Synthetic marker on copied frame #"+p.n,meta);
+  }
+ });
 }
 function parse(raw){
  if(!raw||![1,2,3,4,5,6,7].includes(raw.version)||!Array.isArray(raw.devices)||!Array.isArray(raw.links)||!Array.isArray(raw.cases)||raw.devices.length>100||raw.links.length>200||raw.cases.length>100)invalid("Invalid project format.");
@@ -85,8 +113,11 @@ function parse(raw){
   if(t.version>=3&&l.kind==="data"&&(!l.ports||l.vlan!==undefined))invalid("Ethernet cables require explicit ports, with no cable VLAN.");
   if(t.version>=3&&!["data","mirror","telemetry"].includes(l.kind))invalid("Choose an Ethernet connection type.");
   if(l.ports!==undefined&&(t.version<3||l.kind!=="data"))invalid("Port configuration requires Ethernet data links.");
-  addLink(t,l);
+  // Resolve capture ports after all cables, regardless of import order.
+  const {capture,...link}=l;
+  addLink(t,link);
  });
+ for(const l of raw.links)if(l.capture!==undefined)setCapture(t,l.id,l.capture);
  if(routedMode(t)){
   for(const d of raw.devices){
    if(!Array.isArray(d.interfaces)||!Array.isArray(d.routes)||d.interfaces.length>200||d.routes.length>100)invalid("Invalid interface or route arrays.");
@@ -200,8 +231,11 @@ function run(t,c,session,control=t.version>=4?controlPlane(t):null,application=n
  if(t.version<3)return withTelemetry(t,routedMode(t)?traceIPv4(t,c):trace(t,c));
  ttlValue(c.ttl);
  const lan=eth.simulation(t,new Map(t.devices.map(d=>[d.id,d])),session,control);
+ if(t.version===3||t.version===4)captureFrames(t,lan,c);
  if(t.version===7)api.edge.attach(t,c,lan,session);
  const result=traceIPv4(t,c,lan,application);
+ if(c.marker===true&&[3,4].includes(t.version))
+  for(const p of lan.result().packets)if(p.action==="alert"&&p.sourceFrame)result.events.push({...p});
  if(t.version===6)return {...result,...lan.result(),telemetry:[]};
  return withTelemetry(t,{...result,...lan.result()});
 }
@@ -308,6 +342,7 @@ function removeInterface(t,id,link){
  t.cases=t.cases.filter(c=>!(c.from===id&&c.sourceInterface===link||c.to===id&&c.targetInterface===link));
 }
 function removeLink(t,id){
+ for(const l of t.links)if(l.capture?.port===id)l.capture.port="";
  if(t.version===6&&t.assurance.capture===id)t.assurance.capture="";
  if(routedMode(t))for(const d of t.devices)removeInterface(t,d.id,id);
  t.links=t.links.filter(l=>l.id!==id);
@@ -426,7 +461,7 @@ function traceIPv4(t,c,lan,application){
   const observe=(dev)=>{
    if(!marker||direction!=="forward")return null;
    if(t.version===6)return dev===origin?api.assurance.endpoint(t,dev,event):null;
-   for(const l of t.links.filter(l=>l.kind==="mirror"&&l.a===dev.id&&l.up===true)){
+   for(const l of t.links.filter(l=>l.kind==="mirror"&&!l.capture&&l.a===dev.id&&l.up===true)){
     const sensor=by.get(l.b);
     if(sensor?.online!==true)continue;
     const host=roles[sensor.role]==="hostcontrol",prevention=host&&sensor.mode==="prevent"&&isEndpoint(dev);
@@ -805,7 +840,7 @@ function policyReview(t,id){
   return issues;
  });
 }
-const api={policyReview,resiliencePreset,drill,toResilience,setPriority,setConvergence,controlPlane,eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
+const api={setCapture,policyReview,resiliencePreset,drill,toResilience,setPriority,setConvergence,controlPlane,eth,setClosedServices,actions,setPort,toEthernet,ethernetPreset,tcpPorts,roles,services,zones,blank,copy,addDevice,addLink,addCase,validateRule,parse,run,acceptance,preset,routedPreset,setInterface,removeInterface,addRoute,removeLink,removeDevice,setLinkVlan};
 const designModule=typeof module==="object"&&module.exports?require("./design.js"):root.ZGDesign;
 if(designModule)api.design=designModule(api);
 if(edgeModule)api.edge=edgeModule({m:api,ipNumber,unicast,net});

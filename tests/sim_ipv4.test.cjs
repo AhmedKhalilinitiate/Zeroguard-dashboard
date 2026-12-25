@@ -180,3 +180,4 @@ require("./sim_dual.cjs");
 require("./sim_design.cjs");
 require("./sim_maintenance.cjs");
 require("./sim_policy.cjs");
+require("./sim_mirror.cjs");

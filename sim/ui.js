@@ -207,6 +207,11 @@ for(const id of ["ethernet","repair","ethernet-blank"])$(id).onclick=()=>{
 };
 for(const id of ["it","ot","blank","routed-it","routed-ot","routed-blank"])$(id).onclick=()=>{if(!window.confirm("Replace the current workspace? Export first to retain it."))return;t=id==="routed-blank"?m.blank("ipv4"):id.startsWith("routed-")?m.routedPreset(id.slice(7).toUpperCase()):id==="blank"?m.blank():m.preset(id.toUpperCase());$("reply").checked=true;changed("Workspace loaded.");if(t.cases.length)loadCase(t.cases[0]);};
 $("catalog").textContent=Object.entries(m.roles).map(([r,k])=>r+" ("+k+")").join(" · ");
+if($("mirror-start"))$("mirror-start").onclick=()=>{
+ if(!window.confirm("Replace the draft with an OT monitoring exercise? Export first to keep it."))return;
+ t=m.design.mirrorExercise();changed("Inspect the missed historian reply. Restore monitoring without changing firewall rules.");
+ loadCase(t.cases[0]);$("capture-settings").open=true;$("design-run").click();$("design").scrollIntoView?.({block:"start"});
+};
 if($("scope-start"))$("scope-start").onclick=()=>{
  if(!window.confirm("Replace the draft with the OT endpoint exercise? Export first to keep it."))return;
  t=m.design.exercise();changed("Limit historian HTTPS to the operator HMI. Keep the line PLC out and preserve monitoring.");

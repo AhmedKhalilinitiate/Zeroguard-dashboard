@@ -2,6 +2,20 @@
 
 This browser-only, synthetic education workspace supplements the guided OT/IT Architecture Studio. It is not a packet generator, network scanner, Cisco Packet Tracer equivalent, or virtual appliance emulator.
 
+## Directional port monitoring · Ethernet and resilience projects
+
+[Open the simulator](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/) and export your draft before selecting **Troubleshoot port mirroring**. An HMI reads a historian over HTTPS. The firewall denies SSH. Both firewall decisions are correct, but the monitor misses the HTTPS reply.
+
+1. Start at 1/2 under **Architecture coverage**. Inspect the HTTPS exchange. The HMI-facing port on west receives the SYN and ACK and transmits the SYN-ACK. Receive-only capture therefore sees two of the three legs. The denied SSH request requires only one forward observation.
+2. Under **Monitor a cable and direction**, keep the operator cable. Try **Transmit only**, apply and rerun. Inspect the lone copied reply. Select **Both directions**, apply and rerun for 2/2. Each copy references its original frame number in the packet timeline.
+3. Change to another port or whole-device monitoring. Rerun to see why evidence from another observation point cannot satisfy a pinned requirement. Restore the operator cable and both directions before exporting the project and evidence.
+
+**Custom designs.** Connect an observation attachment from a forwarding device or endpoint to a passive IDS, NDR or TAP. Apply a source cable and direction before adding a monitored requirement to pin that cable. Existing requirements without a pin use the active attachment settings. Removing a monitored cable leaves capture disabled until reconfigured. Reusing an ID rebinds it. Whole-device mode remains available for legacy designs.
+
+**Boundaries.** Receive and transmit are relative to the mirror source. A copy represents a synthetic IPv4 transmission at the cable, before receiver filtering. This includes flooded frames. Coverage counts only copies of frames on the selected path, with the correct sensor, attachment and leg. ARP, bandwidth contention, capture truncation, remote transport, vendor-specific hardware behavior and payload inspection are outside this model. Marker alerts require a copied forward frame on configured ports. Visibility alone proves neither detection nor log receipt.
+
+[Cisco's SPAN guide](https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/mgmt/management-configuration-guide/span.html) describes receive, transmit and bidirectional capture. This exercise uses those concepts without vendor emulation. Run `node --test tests/sim_mirror.cjs` and `python3 tests/verify_mirror.py` for focused tests and 432 combinations of sensor power, mirror status, source port, direction and primary-path availability.
+
 ## Restrict OT access · editable endpoint policy
 
 [Open the workspace](https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/sim/) and export your draft before selecting **Restrict OT access**. The operator HMI and the line PLC share a zone. Only the HMI should reach the historian over HTTPS.
@@ -49,7 +63,7 @@ For a quick walkthrough, choose **Start resilience lab**. Under **Trace a flow**
 | Requirements | Projects 3 and 4 support up to 32 saved requirements. Select endpoint IDs, optional interfaces, TCP service or ICMP, allow/deny and intended policy gateway. Add separate rows for additional gates or sensors. | Each row pins source and destination zones. Device or cable removal leaves the requirement available for diagnosis. IDs identify roles in a design. Reusing an ID rebinds it. |
 | Allow | Routing, link and port configuration, ordered zone rules and modeled TCP listeners | Requires delivery, reply and TCP final ACK where applicable. Each required leg needs ingress and matching state or permission at the named gateway. Wildcard permits trigger review. Passing a sampled service does not establish least privilege. |
 | Deny | Default or explicit forward denial at a named policy device | A different blocker, missing route, lost reply or closed listener cannot earn credit. Downstream availability requires its own positive test. |
-| Optional visibility | Active directed whole-device mirror to a powered passive sensor | A selected-path IPv4 frame must reach the mirror source on each required leg. At the originating endpoint the first transmission is used. ARP and off-path flood copies do not count. This derives visibility from frame and attachment evidence. No directional SPAN, alert delivery, log retention or inspection semantics in this check. |
+| Optional visibility | Whole-device or single-port directional observation attachment to a powered passive sensor | Port mode requires a recorded copy on each required leg. Legacy mode uses selected-path presence. No alert delivery, retention or inspection credit. |
 | Portable evidence | **Export project + evidence** then **Projects, evidence & abstract labs → Import project** | The bundle contains the validated project, requirements, outcomes, paths, packet addresses, matched policies and event references. Import reruns locally and flags different summaries. It cannot authenticate the file or detect edits that leave the summary unchanged. A normal project export includes requirements without verdicts. |
 | Scenario-only behavior | Service commissioning in v5, dedicated assurance in v6, boundary NAT and tunnel drills in v7, standalone dual stack | These exercises have their own configuration and evidence. They do not add general services, IPv6, NAT or a SIEM to user-built v3/v4 coverage. |
 
