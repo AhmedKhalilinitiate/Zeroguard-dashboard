@@ -13,7 +13,8 @@ function install(m){
   requireValue(supported(t)&&Array.isArray(items)&&items.length<=32,"Use up to 32 architecture requirements on Ethernet or resilience projects.");
   const seen=new Set(),actions=new Map();
   return items.map(x=>{
-   requireValue(x&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k)),"Incomplete or unknown architecture fields.");
+   requireValue(x&&Object.keys(x).length===keys.length+Number(Object.hasOwn(x,"exact"))&&keys.every(k=>Object.hasOwn(x,k)),"Incomplete or unknown architecture fields.");
+   requireValue(!Object.hasOwn(x,"exact")||typeof x.exact==="boolean","Exact policy must be boolean.");
    const {from,to,sourceInterface:a,targetInterface:b,service,action,gate,sourceZone,targetZone,mirror,sensor}=x;
    requireValue([from,to,gate].every(id)&&new Set([from,to,gate]).size===3&&[a,b].every(v=>v===""||id(v)),"Choose distinct endpoints and a policy gateway.");
    requireValue(services.includes(service)&&["allow","deny"].includes(action)&&[sourceZone,targetZone].every(z=>m.zones.includes(z)),"Invalid service, zone or expected decision.");
@@ -23,10 +24,10 @@ function install(m){
    actions.set(flow,action);
    const key=JSON.stringify([flow,gate,mirror,sensor]);
    requireValue(!seen.has(key),"Remove the existing requirement for this exchange before replacing it.");seen.add(key);
-   return Object.fromEntries(keys.map(k=>[k,x[k]]));
+   return {...Object.fromEntries(keys.map(k=>[k,x[k]])),...(Object.hasOwn(x,"exact")?{exact:x.exact}:{})};
   });
  }
- function add(t,{from,to,sourceInterface="",targetInterface="",service,action,gate,mirror="",sensor=""}){
+ function add(t,{from,to,sourceInterface="",targetInterface="",service,action,gate,mirror="",sensor="",exact=false}){
   const a=device(t,from),b=device(t,to);
   for(const [d,link] of [[a,sourceInterface],[b,targetInterface]]){
    requireValue(d&&["endpoint","console"].includes(m.roles[d.role]),"Choose two endpoints.");
@@ -35,6 +36,7 @@ function install(m){
   requireValue(role(t,gate)==="policy","Select a policy gateway.");
   requireValue(!sensor||role(t,sensor)==="sensor"&&device(t,mirror)&&!["sensor","hostcontrol"].includes(role(t,mirror)),"Select a forwarding device or endpoint and a passive sensor.");
   const x={from,to,sourceInterface,targetInterface,service,action,gate,mirror,sensor,sourceZone:a.zone,targetZone:b.zone};
+  if(exact!==false)x.exact=exact;
   t.requirements=validate(t,[...(t.requirements||[]),x]);
  }
  function evaluate(t,x){
@@ -81,9 +83,14 @@ function install(m){
     else if(direction==="forward"||delivery)errors.push(direction+" · no selected-path frame at "+mirror+" for "+sensor+".");
    }
   }
-  const enforced=!trace.omitted&&decisions.length===legs.length,visible=sensor?!trace.omitted&&copies.length===legs.length:null;
+  const visible=sensor?!trace.omitted&&copies.length===legs.length:null;
   const policy=packets.filter(p=>p.direction==="forward"&&role(t,p.device)==="policy"&&["allow","deny"].includes(p.action))
    .map(p=>({event:p.n,device:p.device,action:p.action,rule:p.matchedRule||null}));
+  const matched=policy.find(p=>p.device===gate&&p.action===action)?.rule;
+  const scoped=!x.exact||!!matched&&matched.source===x.from&&matched.destination===x.to&&
+   matched.from===x.sourceZone&&matched.to===x.targetZone&&matched.service===x.service;
+  if(!scoped)errors.push("Require the first matching "+action+" at "+gate+" to name both devices, both zones and the service.");
+  const enforced=scoped&&!trace.omitted&&decisions.length===legs.length;
   const broad=policy.filter(p=>p.action==="allow"&&p.rule&&[p.rule.from,p.rule.to,p.rule.service].includes("any")).map(p=>p.device);
   const frames=packets.filter(p=>p.action==="frame"&&p.protocol==="IPv4");
   const exchange=legs.map(([direction])=>{
@@ -111,7 +118,15 @@ function install(m){
   const project=m.parse(raw.project),result=run(project);
   return {project,result,matches:JSON.stringify(raw.evidence)===JSON.stringify(result.evidence)};
  }
- return {format,supported,services,validate,add,run,bundle,replay};
+ function exercise(){
+  const t=m.resiliencePreset(),edge=device(t,"edge");
+  edge.rules.push({...edge.rules[0],source:"hmi",destination:"history"});
+  const flow={from:"hmi",to:"history",gate:"edge",service:"HTTPS",action:"allow",mirror:"west",sensor:"sensor"};
+  add(t,{...flow,exact:true});
+  add(t,{...flow,from:"plc",mirror:"",sensor:"",action:"deny"});
+  return t;
+ }
+ return {format,supported,services,validate,add,run,bundle,replay,exercise};
 }
 if(typeof module==="object"&&module.exports)module.exports=install;
 else root.ZGDesign=install;

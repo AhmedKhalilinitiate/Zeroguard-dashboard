@@ -9,17 +9,17 @@
 <script defer src="services.js?v=7"></script>
 <script defer src="assurance.js?v=7"></script>
 <script defer src="edge.js?v=7"></script>
-<script defer src="design.js?v=9"></script>
-<script defer src="engine.js?v=9"></script>
+<script defer src="design.js?v=11"></script>
+<script defer src="engine.js?v=11"></script>
 <script defer src="panels.js?v=9"></script>
 <script defer src="resilience-ui.js?v=7"></script>
 <script defer src="service-ui.js?v=7"></script>
 <script defer src="assurance-ui.js?v=7"></script>
 <script defer src="edge-ui.js?v=7"></script>
-<script defer src="design-ui.js?v=9"></script>
+<script defer src="design-ui.js?v=11"></script>
 <script defer src="maintenance.js?v=10"></script>
 <script defer src="maintenance-ui.js?v=10"></script>
-<script defer src="ui.js?v=10"></script>
+<script defer src="ui.js?v=11"></script>
 <script defer src="dual.js?v=8"></script>
 <script defer src="dual-ui.js?v=8"></script>
 </head>
@@ -31,6 +31,7 @@
 </header>
 <main>
  <nav class="toolbar" aria-label="Scenarios">
+  <button id="scope-start">Restrict OT access</button>
   <button id="change-example">OT firewall change</button>
   <button class="primary" id="dual-start">Commission dual stack</button>
   <button id="edge-start">Commission site edge</button>
@@ -182,6 +183,8 @@
      <label>Mirror source (optional)<select id="design-mirror"></select></label>
      <label>Passive sensor (optional)<select id="design-sensor"></select></label>
     </div>
+    <label class="check"><input type="checkbox" id="design-exact"> Require an explicit rule naming both endpoints, both zones and the service</label>
+    <p class="fine"><a href="#security">Review policy order</a> · Exact checks inspect the first matching rule. Pair a permit with a negative probe from a peer.</p>
     <p class="fine">Choose both mirror fields to require selected-path visibility via an active mirror on every required leg. This models frame visibility only. Scores cover saved requirements only.</p>
     <div class="toolbar"><button id="design-add">Add requirement</button><button class="primary" id="design-run">Run coverage</button><button id="change-start">Rehearse firewall change</button><button id="design-save">Export project + evidence</button></div>
     <p class="fine">Use Import project under Projects to reopen a bundle and recompute the checks.</p>
@@ -263,7 +266,7 @@
  <div class="toolbar" id="service-list"></div><button>Apply listeners</button></form>
  <p id="listener-status" class="fine" role="status"></p>
  </section>
- <section id="security"><h2>Security policy</h2><form id="policy-form" class="line"><label>Device<select id="policy-device"></select></label><label>Source endpoint zone<select id="rule-from"></select></label><label>Destination endpoint zone<select id="rule-to"></select></label><label>Service<select id="rule-service"></select></label><label id="src-rule" hidden>Source device<select id="rule-src"></select></label><label id="dst-rule" hidden>Destination device<select id="rule-dst"></select></label><label>Action<select id="rule-action"><option>allow</option><option>deny</option></select></label><button>Append rule</button></form><div id="rules"></div><p class="fine">First matching rule wins. Routed security gateways default deny; ordinary routers do not enforce filtering. Rules match endpoint zones. Service, assurance and edge projects can also match source and destination device IDs. The separate design gate flags cross-endpoint-zone flows without any modeled policy gateway; it does not validate every conduit.</p></section>
+ <section id="security"><h2>Security policy</h2><a id="scope-back" href="#design" hidden>Return to architecture coverage</a><form id="policy-form" class="line"><label>Device<select id="policy-device"></select></label><label>Source endpoint zone<select id="rule-from"></select></label><label>Destination endpoint zone<select id="rule-to"></select></label><label>Service<select id="rule-service"></select></label><label id="src-rule" hidden>Source device<select id="rule-src"></select></label><label id="dst-rule" hidden>Destination device<select id="rule-dst"></select></label><label>Action<select id="rule-action"><option>allow</option><option>deny</option></select></label><button>Append rule</button></form><div id="rules"></div><p class="fine">First matching rule wins. Routed security gateways default deny; ordinary routers do not enforce filtering. Rules match endpoint zones. Projects 3–7 can also match endpoint IDs. A shadow warning identifies one earlier rule covering the entire later rule. The separate design gate flags cross-endpoint-zone flows without any modeled policy gateway; it does not validate every conduit.</p></section>
 
  <section id="scope"><h2>Scope and standards evidence</h2>
  <p>This is a fictional training model. Acceptance results describe these exercises only. Use <a href="../standards-coverage.html">Standards Coverage</a> for broader assessment. No result certifies compliance.</p>
