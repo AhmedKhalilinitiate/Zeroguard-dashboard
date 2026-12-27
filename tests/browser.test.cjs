@@ -47,6 +47,16 @@ const fixture={
  assert.match(w.document.getElementById("v10-changes").textContent,/Baseline created/);
  assert.match(w.document.getElementById("v10-assurance").textContent,/Identity completeness not established/);
  assert.match(w.document.getElementById("stats").textContent,/Tracked CVEs4/,"Overview should load");
+ assert.equal(w.document.querySelector("#priority-list button").textContent,"CVE-2025-12345","Overview must place older KEV above a newer unconfirmed CVE");
+ assert.match(w.document.getElementById("priority-list").textContent,/CISA KEV · EPSS 82.00%/);
+ assert.match(w.document.querySelector("#priority-list").previousElementSibling.textContent,/Not an official or asset-specific risk score/);
+ assert.doesNotMatch(w.document.getElementById("priority-list").textContent,/CVE-2026-99998/);
+ w.document.querySelector('[data-go="vulnerabilities"][data-sort="priority"]').click();
+ assert.equal(w.document.querySelector('#vulnerability-table [aria-label="Sort vulnerabilities"]').value,"priority");
+ assert.match(w.document.querySelector("#vulnerability-table tbody tr").textContent,/CVE-2025-12345/);
+ const initialSort=w.document.querySelector('#vulnerability-table [aria-label="Sort vulnerabilities"]');
+ initialSort.value="date";initialSort.dispatchEvent(new w.Event("change",{bubbles:true}));
+ assert.match(w.document.querySelector("#vulnerability-table tbody tr").textContent,/CVE-2026-99999/);
  assert.deepEqual(requests,["data/intelligence.json"]);
  assert.equal(typeof poll,"function");
  await poll();
@@ -135,6 +145,24 @@ const fixture={
  assert.match(w.document.getElementById("ioc-list").textContent,/8.8.8.8/,"IOC source must render");
  w.document.querySelector('[data-view="emerging"]').click();
  assert.match(w.document.getElementById("emerging-list").textContent,/Node.js/,"Emerging reports must render");
- console.log("All tabs, global search, sorting, IOC rendering and emerging advisories: PASS");
+ // Independent edge fixture: source-less/rejected records never get ranked, invalid
+ // scores cannot outrank KEV, and equal priority ties are stable by date then ID.
+ current={...fixture,generatedAt:new Date(Date.parse(current.generatedAt)+1000).toISOString(),vulnerabilities:[
+  {id:"CVE-2026-00001",published:"2026-12-25",source:["NVD"],cvss:10,epss:1},
+  {id:"CVE-2020-01001",published:"2020-01-01",inKEV:true,source:["CISA KEV"]},
+  {id:"CVE-2024-01002",published:"2024-01-01",inKEV:true,source:["CISA KEV"]},
+  {id:"CVE-2024-01003",published:"2024-01-01",inKEV:true,source:["CISA KEV"]},
+  {id:"CVE-2026-00002",published:"2026-12-26",source:["GHSA"],cvss:100,epss:100},
+  {id:"CVE-2026-00003",published:"2026-12-26",source:["NVD"],inKEV:true,cvss:10,epss:1,nvdRejected:true},
+  {id:"CVE-2026-00004",published:"2026-12-26",source:[],inKEV:true,cvss:10,epss:1}
+ ]};
+ await poll();
+ const rank=["CVE-2024-01003","CVE-2024-01002","CVE-2020-01001","CVE-2026-00001","CVE-2026-00002"];
+ assert.deepEqual(Array.from(w.document.querySelectorAll("#priority-list button"),b=>b.textContent),rank);
+ assert.match(w.document.getElementById("priority-list").textContent,/EPSS N\/A/);
+ w.document.querySelector('[data-go="vulnerabilities"][data-sort="priority"]').click();
+ assert.deepEqual(Array.from(w.document.querySelectorAll("#vulnerability-table tbody .cve-link"),b=>b.textContent),rank);
+ assert.equal(w.document.querySelector('#vulnerability-table [aria-label="Sort vulnerabilities"]').value,"priority");
+ console.log("All tabs, global search, sorting, executive ranking, IOC rendering and emerging advisories: PASS");
  w.close();
 })().catch(e=>{console.error(e);process.exitCode=1;});

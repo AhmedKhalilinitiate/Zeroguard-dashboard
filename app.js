@@ -106,11 +106,16 @@ async function fetchData(manual=false){
  } finally{state.busy=false;$("refresh-button").disabled=false;}
 }
 function priority(v){
- // Sorting convenience only; never an asserted official risk score.
- return (v.inKEV?50:0)+(number(v.epss)||0)*20+(number(v.cvss)||0)*2;
+ // Collection-level sorting convenience only; never an official or asset risk score.
+ const epss=number(v.epss),cvss=number(v.cvss);
+ return (v.inKEV===true?50:0)+(epss!==null&&epss>=0&&epss<=1?epss:0)*20+(cvss!==null&&cvss>=0&&cvss<=10?cvss:0)*2;
 }
-function vulnerabilityList(){
- return (state.data?.vulnerabilities||[]).filter(v=>!v.nvdRejected&&(v.source||[]).length).sort((a,b)=>safe(b.published||b.displayDate||b.date).localeCompare(safe(a.published||a.displayDate||a.date))||b.id.localeCompare(a.id));
+function compareNewest(a,b){
+ return safe(b.published||b.displayDate||b.date).localeCompare(safe(a.published||a.displayDate||a.date))||b.id.localeCompare(a.id);
+}
+function comparePriority(a,b){return priority(b)-priority(a)||compareNewest(a,b);}
+function priorityList(records){
+ return records.filter(v=>!v.nvdRejected&&(v.source||[]).length).sort(comparePriority);
 }
 function category(v){return v.category||"it";}
 function manufacturerNames(v){
@@ -165,10 +170,10 @@ function renderOverview(){
  append(stats,stat("Tracked CVEs",records.length,"NVD + CISA KEV"),stat("Confirmed exploited",exploited.length,"CISA KEV","risk"),stat("Critical CVSS",high.length,"CVSS 9.0–10.0","warning"),stat("High EPSS",trending.length,"≥ 50% model probability","good"));
  const highest=$("priority-list");clear(highest);
  if(!records.length)highest.append(empty("No intelligence snapshot loaded."));
- for(const v of vulnerabilityList().slice(0,7)){
+ for(const v of priorityList(records).slice(0,7)){
   const row=element("div","compact-row");const a=element("div");const link=element("button","textbutton",v.id);link.addEventListener("click",()=>openDetail(v.id));
   append(a,link,element("small","",[manufacturerNames(v).join(", "),v.product].filter(Boolean).join(" · ")||"Open CVE evidence"));
-  append(row,a,append(element("div"),badge("CVSS "+score(v.cvss),number(v.cvss)>=9?"red":""),element("small","",v.inKEV?"Known exploited":"NVD")));
+  append(row,a,append(element("div"),badge("CVSS "+score(v.cvss),number(v.cvss)>=9?"red":""),element("small","",v.inKEV?"CISA KEV · EPSS "+probability(v.epss):"KEV not established · EPSS "+probability(v.epss))));
   highest.append(row);
  }
  const preview=$("source-preview");clear(preview);
@@ -192,7 +197,7 @@ function toolbar(scope){
   const option=element("option","",label);option.value=value;manufacturer.append(option);
  }
  manufacturer.value=state.filters[scope]?.manufacturer||"all";
- const order=element("select");order.setAttribute("aria-label","Sort vulnerabilities");for(const [v,t] of [["date","Newest first"],["priority","Priority"],["cvss","CVSS"],["epss","EPSS"]]){const opt=element("option","",t);opt.value=v;order.append(opt);}order.value=state.filters[scope]?.sort||"priority";
+ const order=element("select");order.setAttribute("aria-label","Sort vulnerabilities");for(const [v,t] of [["date","Newest first"],["priority","Priority"],["cvss","CVSS"],["epss","EPSS"]]){const opt=element("option","",t);opt.value=v;order.append(opt);}order.value=state.filters[scope]?.sort||"date";
  function change(){state.filters[scope]={query:search.value,severity:select.value,sort:order.value,manufacturer:manufacturer.value};state.pages[scope]=1;renderView(scope);const fresh=document.querySelector("#"+scope+"-table input");if(fresh){fresh.focus();fresh.setSelectionRange(search.selectionStart||fresh.value.length,search.selectionEnd||fresh.value.length);}}
  // Search is debounced to avoid focus churn and slow re-render on each keystroke.
  let timer;search.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(change,180);});
@@ -207,7 +212,7 @@ function renderTable(scope,rows,target){
  const sort=settings.sort||"date";
  const evidenceReviewCount=filtered.filter(v=>!manufacturerNames(v).length).length;
  if(settings.manufacturer==="review")filtered=filtered.filter(v=>!manufacturerNames(v).length);
- filtered.sort((a,b)=>sort==="cvss"?(number(b.cvss)??-1)-(number(a.cvss)??-1):sort==="epss"?(number(b.epss)??-1)-(number(a.epss)??-1):sort==="date"?safe(b.published||b.displayDate||b.date).localeCompare(safe(a.published||a.displayDate||a.date))||b.id.localeCompare(a.id):priority(b)-priority(a));
+ filtered.sort((a,b)=>sort==="cvss"?(number(b.cvss)??-1)-(number(a.cvss)??-1):sort==="epss"?(number(b.epss)??-1)-(number(a.epss)??-1):sort==="date"?compareNewest(a,b):comparePriority(a,b));
  el.append(toolbar(scope),element("p","muted",evidenceReviewCount+" records need manufacturer evidence in this result set."));
  const wrap=element("div","tablebox");
  const scroll=element("div","table-scroll");const table=element("table","datatable");const thead=element("thead");const tr=element("tr");
@@ -359,7 +364,12 @@ document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&e
 
 document.addEventListener("zeroguard:open-cve",e=>{goto("vulnerabilities");openDetail(e.detail.id);});
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>goto(b.dataset.view)));
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>goto(b.dataset.go)));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{
+ if(b.dataset.go==="vulnerabilities"&&b.dataset.sort==="priority"){
+  state.filters.vulnerabilities={sort:"priority"};state.pages.vulnerabilities=1;
+ }
+ goto(b.dataset.go);
+}));
 $("mobile-menu").addEventListener("click",()=>{
  const open=!$("sidebar").classList.contains("open");setMenu(open);
  if(open)$("sidebar").querySelector(".nav.active,.nav")?.focus();

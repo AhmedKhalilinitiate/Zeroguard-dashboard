@@ -2,6 +2,9 @@
 
 A responsive, source-attributed, security intelligence dashboard that updates **automatically** using scheduled GitHub Actions. Built by Ahmed Khalil.
 
+
+**Executive CVE triage:** the overview and the explicit Priority sort share a deterministic, snapshot-only ordering: confirmed CISA KEV adds 50, valid EPSS (0–1) contributes up to 20 and valid CVSS (0–10) up to 20; ties use newest date then CVE ID. Missing or invalid numeric scores contribute zero to this ordering, not a verified zero score. The vulnerability explorer still starts newest-first. This is a search/triage heuristic, not an official risk score or action decision, and asset applicability, business impact, exposure, control effectiveness and feed freshness must be verified separately. See [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [FIRST EPSS](https://www.first.org/epss/using-epss) and [FIRST CVSS guidance](https://www.first.org/cvss/v4.0/user-guide.html).
+
 ## What works
 
 - **CISA KEV:** validated catalog of vulnerabilities with confirmed real-world exploitation, due dates, vendor remediation instructions and ransomware-campaign indication.
