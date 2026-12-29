@@ -1,0 +1,24 @@
+#deception {max-width:1120px;margin:auto;overflow-wrap:anywhere}
+#deception .panel {padding:clamp(14px,2vw,26px);margin:18px 0}
+#deception .toolbar,#deception .panel-head,.obs-path {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#deception label {display:grid;gap:6px;min-width:0;max-width:100%;color:var(--muted)}
+#deception :is(input,select,button) {min-width:0;max-width:100%;min-height:42px}
+#deception :focus-visible {outline:2px solid var(--cyan);outline-offset:2px}
+#deception button:disabled {opacity:.5}
+.obs-options,.obs-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;margin:18px 0}
+.obs-metrics div,.obs-path span,.obs-ref {border:1px solid var(--border);border-radius:10px;background:var(--side);padding:10px 14px}
+.obs-metrics strong {font-size:1.45rem;margin-right:12px;color:var(--cyan)}
+.obs-event,.obs-check {padding:14px 0;border-top:1px solid var(--border)}
+.obs-event time {color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.obs-event h4 {font-size:1.1rem;margin:6px 0}
+.obs-ref {margin-top:10px;border-left:3px solid var(--blue)}
+.obs-ref strong {color:var(--blue)}
+.obs-check summary {cursor:pointer;padding:6px}
+.obs-check pre {white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:6px}
+.obs-path,.obs-pass,#obs-status {color:var(--cyan)}
+.obs-fail {color:var(--orange)}
+@media(max-width:580px){
+ #deception .toolbar>* {width:100%}
+ .obs-path {gap:5px;font-size:.9rem}
+ .obs-path span {padding:6px}
+}

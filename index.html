@@ -5,13 +5,16 @@
 <meta name="description" content="ZeroGuard threat intelligence dashboard with verified KEV, CVSS, EPSS and operational technology advisories.">
 <title>ZeroGuard V10 | OT Cyber Intelligence & Assurance</title>
 <link rel="icon" href="logo.png"><link rel="stylesheet" href="styles.css?v=a6733912de5b"><link rel="stylesheet" href="academy.css">
+<link rel="stylesheet" href="deception.css">
+<script src="sim/ethernet.js" defer></script><script src="sim/engine.js" defer></script>
+<script src="deception.js" defer></script><script src="deception-lab.js" defer></script><script src="deception-ui.js" defer></script>
 <script src="academy-data.js" defer></script><script src="lab-data.js" defer></script><script src="advanced-curriculum.js" defer></script><script src="lab-engine.js" defer></script><script src="source-ledger.js" defer></script><script src="v10-core.js" defer></script><script src="v10-ui.js" defer></script><script src="matcher.js" defer></script><script src="app.js" defer></script><script src="xlsx.js" defer></script><script src="ot-risk.js" defer></script><script src="assets.js" defer></script><script src="academy.js" defer></script><script src="academy-tracks.js" defer></script>
 </head><body>
 <div class="shell">
 <aside class="sidebar" id="sidebar">
 <div class="brand"><div class="shield">◈</div><div><strong>ZeroGuard <span>V10</span></strong><small>THREAT INTELLIGENCE</small></div></div>
 <div class="nav-label">WORKSPACE</div>
-<nav aria-label="Primary"><button class="nav active" data-view="overview">▦ &nbsp; Overview</button><button class="nav" data-view="assets">⬡ &nbsp; Asset exposure</button><button class="nav" data-view="vulnerabilities">▤ &nbsp; Vulnerabilities</button><button class="nav" data-view="exploited">◈ &nbsp; Known exploited</button><button class="nav" data-view="ot">⌁ &nbsp; OT / ICS</button><button class="nav" data-view="advisories">≋ &nbsp; News & advisories</button><button class="nav" data-view="emerging">◉ &nbsp; Emerging reports</button><button class="nav" data-view="iocs">◎ &nbsp; IOC intelligence</button><button class="nav" data-view="bookmarks">☆ &nbsp; Watchlist</button></nav>
+<nav aria-label="Primary"><button class="nav active" data-view="overview">▦ &nbsp; Overview</button><button class="nav" data-view="assets">⬡ &nbsp; Asset exposure</button><button class="nav" data-view="vulnerabilities">▤ &nbsp; Vulnerabilities</button><button class="nav" data-view="exploited">◈ &nbsp; Known exploited</button><button class="nav" data-view="ot">⌁ &nbsp; OT / ICS</button><button class="nav" data-view="advisories">≋ &nbsp; News & advisories</button><button class="nav" data-view="emerging">◉ &nbsp; Emerging reports</button><button class="nav" data-view="deception">◈ &nbsp; Deception lab</button><button class="nav" data-view="iocs">◎ &nbsp; IOC intelligence</button><button class="nav" data-view="bookmarks">☆ &nbsp; Watchlist</button></nav>
 <div class="nav-label">LEARN & PRACTICE</div>
 <nav aria-label="Learning and labs"><button class="nav" data-view="academy">🎓 &nbsp; Cyber Academy</button><button class="nav" data-view="ot-academy">⚡ &nbsp; OT Security Academy</button><button class="nav" data-view="xiot-academy">◈ &nbsp; xIoT Academy</button><button class="nav" data-view="ai-academy">✧ &nbsp; AI Defense Academy</button><button class="nav" data-view="knowledge">▣ &nbsp; Defender Handbook</button><button class="nav" data-view="labs">⌘ &nbsp; IT & OT Labs</button><button class="nav" data-view="toolbox">⚙ &nbsp; Network Tools</button></nav>
 <div class="nav-label">DESIGN &amp; VERIFY</div><nav aria-label="Design"><button class="nav" data-view="architecture">⬡ &nbsp; Architecture Builder</button></nav>
@@ -22,6 +25,41 @@
 <header class="header"><div class="header-left"><button id="mobile-menu" class="iconbutton" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">☰</button><div><div class="eyebrow">SECURITY OPERATIONS / INTELLIGENCE</div><h1 id="view-title" tabindex="-1">Executive overview</h1></div></div><div class="actions"><button class="button secondary" id="global-search-open" aria-label="Search all intelligence">⌕ Search all <kbd>Ctrl K</kbd></button><span class="pill" id="sync-pill">Checking updates</span><button class="button secondary" id="export-button">↓ Export CSV</button><button class="button primary" id="refresh-button">⟳ Refresh data</button></div></header>
 <div id="notice" role="status" aria-live="polite"></div>
 <section id="overview" class="page active"><div class="intro"><div><span class="eyebrow">THREAT LANDSCAPE / LIVE FEED</span><h2>Know what matters. Act on evidence.</h2><p>Exploit-confirmed intelligence, severity and likelihood indicators, and actionable context, without invented threat claims.</p></div><div class="time-widget"><span>LAST SUCCESSFUL INGESTION</span><strong id="overview-time">—</strong><small>UTC · GitHub Actions snapshot</small></div></div><div class="stats" id="stats"></div><div class="dashboard-grid"><article class="panel"><div class="panel-head"><h3>Highest-priority CVEs</h3><button class="textbutton" data-go="vulnerabilities" data-sort="priority">View ranking →</button></div><p class="muted">Snapshot triage order: CISA KEV first, then 20 × EPSS + 2 × CVSS. Missing scores contribute zero to the ordering only. Not an official or asset-specific risk score.</p><div id="priority-list" class="compact-list"></div></article><article class="panel"><div class="panel-head"><h3>Intelligence coverage</h3><button class="textbutton" data-go="health">Source health →</button></div><div id="source-preview"></div></article></div><div class="dashboard-grid"><article class="panel"><div class="panel-head"><h3>Latest official advisories</h3><button class="textbutton" data-go="advisories">All articles →</button></div><div id="advisory-preview" class="compact-list"></div></article><article class="panel"><div class="panel-head"><h3>Severity distribution</h3></div><div id="severity-chart"></div></article></div><div id="v10-changes" class="panel spaced"></div></section>
+<section id="deception" class="page">
+ <div class="section-head"><span class="eyebrow">DEFENSIVE TRIAGE / LOCAL SESSION</span><h2>Deception observations</h2>
+ <p>Review Dilepis detections privately. A sensor report is unverified. A recognized attempt does not establish compromise.</p></div>
+ <article class="panel">
+  <h3>Import a local log</h3>
+  <p class="muted">UTF-8 JSONL · 2 MiB · 5,000 lines · 64 KiB per line. Only use authorized files. Import replaces this session. Credentials, client IPs, headers, commands and bodies are discarded. Indicator labels repeat within one file only.</p>
+  <div class="toolbar"><label>Dilepis JSONL <input id="obs-file" type="file" accept=".jsonl,.json,.ndjson,text/plain"></label>
+  <button id="obs-example" class="button">Try synthetic events</button><button id="obs-clear" class="button">Clear events</button></div>
+  <p id="obs-status" role="status">No log loaded. Choose a file or try the example.</p>
+  <p id="obs-feed" class="muted"></p>
+  <p class="muted">No log uploads or indicator lookups. The dashboard refreshes its public snapshot separately. CISA KEV describes known exploitation in the wild. FIRST EPSS estimates 30-day exploitation probability. Asset counts reflect the latest completed local assessment.</p>
+  <button class="textbutton" data-go="assets">Open asset exposure</button>
+ </article>
+ <div class="obs-metrics" id="obs-metrics"></div>
+ <article class="panel">
+  <div class="panel-head"><h3>Timeline · newest first</h3><label>Event type <select id="obs-kind"><option value="">All events</option></select></label></div>
+  <div id="obs-list"></div>
+  <div class="toolbar"><button class="button" id="obs-prev">Previous</button><span id="obs-count" role="status"></span><button class="button" id="obs-next">Next</button></div>
+ </article>
+ <article class="panel" id="decoy-lab">
+  <span class="eyebrow">SYNTHETIC EXERCISE / NIST SP 800-53 SC-26</span>
+  <h2>Isolate a decoy and verify its alerts</h2>
+  <p>Keep the protected segment separate. Deliver three event types to the SIEM. Open a check for its packet evidence. The lab runs in memory with fictional nodes and never replays your imported log.</p>
+  <div class="obs-path"><span>Test client</span> → <span>Gate</span> → <span>DMZ decoy</span> → <span>Gate</span> → <span>SIEM</span></div>
+  <div class="obs-options">
+   <label>Protected segment<select id="dec-site"><option>OT</option><option>IT</option><option>xIoT</option></select></label>
+   <label>Isolation<select id="dec-boundary"><option value="closed">Deny cross-zone access</option><option value="open">Excess DMZ permit</option><option value="disconnected">Protected link down</option></select></label>
+   <label>Decoy appliance<select id="dec-online"><option value="on">Online</option><option value="off">Offline</option></select></label>
+   <label>Logging<select id="dec-logging"><option value="blocked">Syslog blocked</option><option value="offline">Collector offline</option><option value="filtered">Login records filtered</option><option value="ready">Permit and store events</option></select></label>
+  </div>
+  <button class="button primary" id="dec-run">Run exercise</button>
+  <p id="dec-score" role="status"></p><div id="dec-checks"></div>
+  <p class="muted">SC-26 Decoys · Design evidence covers sampled HTTPS isolation and synthetic record receipt only. Real deployment authorization, containment, monitoring, legal review and retention need separate evidence. No compliance certification or production SAS connection.</p>
+ </article>
+</section>
 <section id="search" class="page"><div class="section-head"><h2>Research across all intelligence</h2><p>Find CVEs, known affected systems, vendor advisories, emerging reports, and IP reputation indicators. Search results point directly to source records; a keyword match is not proof your specific asset is affected.</p></div><div class="panel"><div class="toolbar"><input id="global-query" type="search" aria-label="Search all intelligence" placeholder="Search a vendor, OS, package, version, CVE, technology, or IP…" autocomplete="off"><button id="global-search-button" class="button primary">Search intelligence</button></div><div id="global-results" role="status" aria-live="polite"></div></div></section>
 <section id="assets" class="page">
 <div class="section-head"><h2>Asset exposure assessment</h2><p>Match your asset inventory against source-backed CVEs. Inventory is processed locally in this browser and is not uploaded to ZeroGuard or GitHub. No result is proof of security or exploitation.</p></div>
