@@ -1,5 +1,7 @@
 # ZeroGuard Pro v6 — Threat Intelligence Operations
 
+[Deception lab guide](docs/deception.md) · Local Dilepis triage, synthetic IT/OT/xIoT containment and private architecture options.
+
 A responsive, source-attributed, security intelligence dashboard that updates **automatically** using scheduled GitHub Actions. Built by Ahmed Khalil.
 
 

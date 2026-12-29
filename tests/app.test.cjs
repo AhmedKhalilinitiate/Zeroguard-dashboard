@@ -13,4 +13,4 @@ assert.doesNotMatch(js,/eval\s*\(/);
 assert.doesNotMatch(js,/innerHTML\s*=\s*.*description/);
 assert.match(css,/@media/);
 console.log('app structure and JS syntax: PASS');
-
+require("./deception.cjs");

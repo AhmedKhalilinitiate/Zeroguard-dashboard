@@ -145,7 +145,7 @@ function goto(view,{route=true,focus=true}={}){
  const active=el.dataset.view===view;el.classList.toggle("active",active);
  if(active)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
  });
- const names={architecture:"Architecture Builder",overview:"Executive overview",vulnerabilities:"Vulnerability explorer",assets:"Asset exposure assessment",exploited:"Known exploited",ot:"OT / ICS intelligence",advisories:"News & advisories",search:"Research search",emerging:"Emerging reports",iocs:"IOC intelligence",bookmarks:"Your watchlist",academy:"Cybersecurity Academy","ot-academy":"OT / ICS Security Academy","xiot-academy":"xIoT & Internet of Things Academy","ai-academy":"AI Cybersecurity & Defensive AI Academy",knowledge:"Defender Handbook",labs:"IT & OT Cybersecurity Labs",toolbox:"Network Research Toolbox",health:"Source health",about:"About ZeroGuard"};
+ const names={deception:"Deception lab",architecture:"Architecture Builder",overview:"Executive overview",vulnerabilities:"Vulnerability explorer",assets:"Asset exposure assessment",exploited:"Known exploited",ot:"OT / ICS intelligence",advisories:"News & advisories",search:"Research search",emerging:"Emerging reports",iocs:"IOC intelligence",bookmarks:"Your watchlist",academy:"Cybersecurity Academy","ot-academy":"OT / ICS Security Academy","xiot-academy":"xIoT & Internet of Things Academy","ai-academy":"AI Cybersecurity & Defensive AI Academy",knowledge:"Defender Handbook",labs:"IT & OT Cybersecurity Labs",toolbox:"Network Research Toolbox",health:"Source health",about:"About ZeroGuard"};
  $("view-title").textContent=names[view]||"ZeroGuard";
  setMenu(false);
  if(view!=="overview")renderView(view);
