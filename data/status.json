@@ -1,33 +1,33 @@
 {
-  "generatedAt": "2026-12-30T11:58:36Z",
-  "records": 42011,
+  "generatedAt": "2026-12-30T19:41:49Z",
+  "records": 42262,
   "sources": {
     "kev": {
       "ok": true,
-      "count": 1874,
+      "count": 1882,
       "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
     },
     "nvd": {
       "collectorVersion": 2,
       "ok": true,
       "partial": false,
-      "count": 877,
-      "requests": 23,
+      "count": 648,
+      "requests": 7,
       "requestBudget": 40,
       "timeoutRetries": 0,
       "stopReason": "caught_up",
-      "verifiedSlices": 14,
-      "preferredWindowMs": 30602968,
+      "verifiedSlices": 4,
+      "preferredWindowMs": 3474098,
       "totalResults": null,
       "processed": 0,
       "uniqueProcessed": 0,
-      "windowStart": "2026-12-30T11:58:36.338",
-      "windowEnd": "2026-12-30T11:58:36.338",
+      "windowStart": "2026-12-30T19:41:49.111",
+      "windowEnd": "2026-12-30T19:41:49.111",
       "pageSize": 250,
       "identityLedgerVerified": true,
       "coverageStart": "2026-11-24T07:25:33.000",
-      "completedThrough": "2026-12-30T11:58:36.338",
-      "catchUpThrough": "2026-12-30T11:58:36.338",
+      "completedThrough": "2026-12-30T19:41:49.111",
+      "catchUpThrough": "2026-12-30T19:41:49.111",
       "lagHours": 0,
       "cursor": null,
       "error": "",
@@ -49,7 +49,7 @@
       "partial": false,
       "count": 14,
       "failedDocuments": 0,
-      "vendorActions": 99,
+      "vendorActions": 100,
       "cvssAdded": 0,
       "url": "https://github.com/cisagov/CSAF",
       "scope": "Latest public official CISA CSAF IT advisories"
@@ -62,7 +62,7 @@
     },
     "ghsa_composer": {
       "ok": true,
-      "count": 78,
+      "count": 79,
       "url": "https://github.com/advisories",
       "scope": "Published GitHub security advisories for composer"
     },
@@ -71,23 +71,23 @@
       "count": 0,
       "attempted": 12,
       "failed": 0,
-      "eligibleAtStart": 17904,
+      "eligibleAtStart": 17908,
       "scope": "Bounded per-CVE identity refresh, not historical coverage",
       "url": "https://nvd.nist.gov/"
     },
     "cna_identity": {
       "ok": true,
-      "count": 249,
+      "count": 242,
       "attempted": 250,
       "failed": 0,
-      "noEvidence": 1,
-      "eligibleAtStart": 18237,
+      "noEvidence": 8,
+      "eligibleAtStart": 17918,
       "scope": "Bounded official CVE List identity enrichment",
       "url": "https://github.com/CVEProject/cvelistV5"
     },
     "epss": {
       "ok": true,
-      "count": 40581,
+      "count": 41512,
       "url": "https://www.first.org/epss/"
     },
     "rss_BleepingComputer": {
@@ -120,11 +120,11 @@
     "identity_quality": {
       "ok": true,
       "scope": "Identity evidence coverage, not source availability",
-      "count": 41508,
-      "vendorIdentified": 23818,
-      "productIdentified": 25244,
-      "structuredCPE": 7186,
-      "unknownIdentity": 17691
+      "count": 41745,
+      "vendorIdentified": 24072,
+      "productIdentified": 25480,
+      "structuredCPE": 7215,
+      "unknownIdentity": 17674
     }
   }
 }
