@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-31T23:42:57Z",
-  "records": 42871,
+  "generatedAt": "2027-01-01T07:11:42Z",
+  "records": 43000,
   "sources": {
     "kev": {
       "ok": true,
@@ -11,23 +11,23 @@
       "collectorVersion": 2,
       "ok": true,
       "partial": false,
-      "count": 229,
+      "count": 135,
       "requests": 2,
       "requestBudget": 40,
       "timeoutRetries": 0,
       "stopReason": "caught_up",
       "verifiedSlices": 2,
-      "preferredWindowMs": 17902826,
+      "preferredWindowMs": 18044434,
       "totalResults": null,
       "processed": 0,
       "uniqueProcessed": 0,
-      "windowStart": "2026-12-31T23:42:57.860",
-      "windowEnd": "2026-12-31T23:42:57.860",
+      "windowStart": "2027-01-01T07:11:42.903",
+      "windowEnd": "2027-01-01T07:11:42.903",
       "pageSize": 250,
       "identityLedgerVerified": true,
       "coverageStart": "2026-11-24T07:25:33.000",
-      "completedThrough": "2026-12-31T23:42:57.860",
-      "catchUpThrough": "2026-12-31T23:42:57.860",
+      "completedThrough": "2027-01-01T07:11:42.903",
+      "catchUpThrough": "2027-01-01T07:11:42.903",
       "lagHours": 0,
       "cursor": null,
       "error": "",
@@ -62,7 +62,7 @@
     },
     "ghsa_composer": {
       "ok": true,
-      "count": 64,
+      "count": 51,
       "url": "https://github.com/advisories",
       "scope": "Published GitHub security advisories for composer"
     },
@@ -71,17 +71,17 @@
       "count": 0,
       "attempted": 12,
       "failed": 0,
-      "eligibleAtStart": 17502,
+      "eligibleAtStart": 17344,
       "scope": "Bounded per-CVE identity refresh, not historical coverage",
       "url": "https://nvd.nist.gov/"
     },
     "cna_identity": {
       "ok": true,
-      "count": 237,
+      "count": 250,
       "attempted": 250,
       "failed": 0,
-      "noEvidence": 13,
-      "eligibleAtStart": 17502,
+      "noEvidence": 0,
+      "eligibleAtStart": 17344,
       "scope": "Bounded official CVE List identity enrichment",
       "url": "https://github.com/CVEProject/cvelistV5"
     },
@@ -120,11 +120,11 @@
     "identity_quality": {
       "ok": true,
       "scope": "Identity evidence coverage, not source availability",
-      "count": 42348,
-      "vendorIdentified": 25075,
-      "productIdentified": 26486,
+      "count": 42423,
+      "vendorIdentified": 25323,
+      "productIdentified": 26735,
       "structuredCPE": 7265,
-      "unknownIdentity": 17274
+      "unknownIdentity": 17101
     }
   }
 }
