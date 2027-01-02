@@ -16,7 +16,9 @@ from playwright.sync_api import sync_playwright
 
 HOME = "https://ahmedkhalilinitiate.github.io/Zeroguard-dashboard/"
 files = set(re.findall(r'(?:src|href)="([^"]+\.(?:css|js|png)(?:\?[^"]*)?)"', Path("index.html").read_text()))
-files.update(["", "data/intelligence.json", "data/status.json", "asset-worker.js", "sw.js"])
+files.update(["", "data/intelligence.json", "data/intelligence.json.gz", "data/status.json", "asset-worker.js", "sw.js"])
+mode="gzip"
+live_available=set()
 cache = {}
 
 
@@ -29,14 +31,24 @@ def read(name):
     else:
         body = Path(path).read_bytes()
     if "--live" in sys.argv:
-        data = subprocess.check_output(["curl", "--retry", "2", "--max-time", "120", "-fsSL", HOME + name])
-        assert body == data, path
+        from urllib.request import urlopen
+        from urllib.error import HTTPError
+        try:
+            with urlopen(HOME + name, timeout=120) as response:
+                data=response.read()
+            assert body==data,path
+            live_available.add(path)
+        except HTTPError as e:
+            if path not in ("data/intelligence.json","data/intelligence.json.gz") or e.code not in (404,410):
+                raise
     cache[path] = body
 
 
 with ThreadPoolExecutor(max_workers=4) as pool:
     list(pool.map(read, files))
 
+if "--live" in sys.argv:
+    assert live_available.intersection({"data/intelligence.json","data/intelligence.json.gz"}), "No public snapshot representation available"
 requests = []
 errors = []
 
@@ -47,14 +59,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path.lstrip("/") or "index.html"
+        if path=="data/intelligence.json" and mode in ("gzip","badgzip"):
+            return self.send_error(404)
+        if path=="data/intelligence.json.gz" and mode=="raw":
+            return self.send_error(404)
         if path not in cache:
             errors.append(path)
             return self.send_error(404)
+        body=cache[path]
+        if path=="data/intelligence.json.gz" and mode=="badgzip":
+            # Preserve size while corrupting payload. No verified raw fallback.
+            body=body[:-1]+bytes([body[-1]^1])
         self.send_response(200)
-        self.send_header("Content-Type", mimetypes.guess_type(path)[0])
-        self.send_header("Content-Length", str(len(cache[path])))
+        self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(cache[path])
+        self.wfile.write(body)
 
 
 server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -71,7 +91,10 @@ def serve(route):
     route.continue_()
 
 
-def verify(browser, width):
+def verify(browser, width, representation):
+    global mode
+    mode=representation
+    start=len(requests)
     ctx = browser.new_context(viewport={"width": width, "height": 850}, service_workers="block")
     ctx.route("**/*", serve)
     page = ctx.new_page()
@@ -173,13 +196,29 @@ def verify(browser, width):
     assert saved == page.evaluate(storage)
     assert len(requests) == before, requests[before:]
     assert not errors, errors
-    print(width, "PASS import, assets, privacy, 18 fault/recovery runs", flush=True)
+    urls=requests[start:]
+    assert any("data/intelligence.json.gz" in x for x in urls)
+    assert ("data/intelligence.json" in [urlsplit(x).path.lstrip("/") for x in urls])==(representation=="raw")
+    if representation=="gzip" and width==1440:
+        mode="badgzip"
+        stats=loc("#stats").text_content()
+        assert "Tracked CVEs" in stats
+        before_bad=len(requests)
+        page.click("#refresh-button")
+        page.wait_for_function("document.querySelector('#notice').textContent.includes('SHA-256 mismatch')")
+        assert "Previously loaded" in loc("#sync-pill").inner_text()
+        assert loc("#stats").text_content()==stats
+        assert not any(urlsplit(x).path.endswith("/data/intelligence.json") for x in requests[before_bad:])
+        mode="gzip"
+        print("Corrupted compressed bytes rejected; previous verified data retained",flush=True)
+    print(width, representation, "PASS search, CVE/asset exports, import, assets, privacy, 18 fault/recovery runs", flush=True)
     ctx.close()
 
 
 with sync_playwright() as engine:
     browser = engine.chromium.launch(executable_path=os.getenv("CHROMIUM"), args=["--no-sandbox"])
-    for width in (1440, 390):
-        verify(browser, width)
+    for representation in ("gzip","raw"):
+        for width in (1440, 390):
+            verify(browser, width, representation)
     browser.close()
 print("Verified", len(cache), "resources", "Pages" if "--live" in sys.argv else "local")

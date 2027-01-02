@@ -57,10 +57,10 @@ const fixture={
  const initialSort=w.document.querySelector('#vulnerability-table [aria-label="Sort vulnerabilities"]');
  initialSort.value="date";initialSort.dispatchEvent(new w.Event("change",{bubbles:true}));
  assert.match(w.document.querySelector("#vulnerability-table tbody tr").textContent,/CVE-2026-99999/);
- assert.deepEqual(requests,["data/intelligence.json"]);
+ assert.deepEqual(requests,["data/status.json","data/intelligence.json"]);
  assert.equal(typeof poll,"function");
  await poll();
- assert.deepEqual(requests,["data/intelligence.json","data/status.json"],"No full refresh for unchanged status");
+ assert.deepEqual(requests,["data/status.json","data/intelligence.json","data/status.json"],"No full refresh for unchanged status");
  current={...fixture,generatedAt:new Date(Date.parse(fixture.generatedAt)+1000).toISOString()};
  await poll();
  assert.deepEqual(requests.slice(-2),["data/status.json","data/intelligence.json"],"Changed status must load new content");

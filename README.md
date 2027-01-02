@@ -164,7 +164,7 @@ python scripts/snapshot_store.py materialize  # local legacy URL; don't commit r
 python -m http.server 8080
 ```
 
-Then open `http://localhost:8080`. The compressed canonical snapshot is committed at `data/intelligence.json.gz`. Pages verifies and reconstructs the original bytes at the unchanged public `data/intelligence.json` URL; the data collector needs internet access. The front end uses plain HTML/CSS/JS with **no frontend runtime dependencies**.
+Then open `http://localhost:8080`. The compressed canonical snapshot is committed at `data/intelligence.json.gz`. The custom Pages artifact verifies and reconstructs the original bytes at the public `data/intelligence.json` URL. If GitHub Settings → Pages still publishes from the main branch, it instead exposes the tracked gzip and the dashboard securely reads that representation; choose GitHub Actions publishing to restore the legacy raw endpoint. The browser verifies compressed or materialized bytes against the status manifest; the data collector needs internet access. The front end uses plain HTML/CSS/JS with **no frontend runtime dependencies**.
 
 ## Architecture
 
