@@ -135,6 +135,8 @@ def finalize(record):
             record.pop("kevIdentity",None)
         elif vendor or product:
             record["kevIdentity"]={"vendor":vendor,"product":product}
+        else:
+            record.pop("kevIdentity",None)
         if usable_identity(product):
             name=(vendor+" "+product).strip() if usable_identity(vendor) and vendor.lower()!=product.lower() else product
             current=combine(current,[{"name":name,"version":"Affected versions not specified in KEV",
