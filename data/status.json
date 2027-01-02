@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2027-01-02T10:37:53Z",
-  "records": 43280,
+  "generatedAt": "2027-01-02T11:38:55Z",
+  "records": 43299,
   "sources": {
     "kev": {
       "ok": true,
@@ -11,23 +11,23 @@
       "collectorVersion": 2,
       "ok": true,
       "partial": false,
-      "count": 35,
-      "requests": 5,
+      "count": 19,
+      "requests": 1,
       "requestBudget": 40,
       "timeoutRetries": 0,
       "stopReason": "caught_up",
-      "verifiedSlices": 3,
-      "preferredWindowMs": 7051812,
+      "verifiedSlices": 1,
+      "preferredWindowMs": 7324584,
       "totalResults": null,
       "processed": 0,
       "uniqueProcessed": 0,
-      "windowStart": "2027-01-02T10:37:53.169",
-      "windowEnd": "2027-01-02T10:37:53.169",
+      "windowStart": "2027-01-02T11:38:55.461",
+      "windowEnd": "2027-01-02T11:38:55.461",
       "pageSize": 250,
       "identityLedgerVerified": true,
       "coverageStart": "2026-11-24T07:25:33.000",
-      "completedThrough": "2027-01-02T10:37:53.169",
-      "catchUpThrough": "2027-01-02T10:37:53.169",
+      "completedThrough": "2027-01-02T11:38:55.461",
+      "catchUpThrough": "2027-01-02T11:38:55.461",
       "lagHours": 0,
       "cursor": null,
       "error": "",
@@ -67,21 +67,21 @@
       "scope": "Published GitHub security advisories for composer"
     },
     "identity_backfill": {
-      "ok": false,
+      "ok": true,
       "count": 0,
       "attempted": 12,
-      "failed": 2,
-      "eligibleAtStart": 16660,
+      "failed": 0,
+      "eligibleAtStart": 16445,
       "scope": "Bounded per-CVE identity refresh, not historical coverage",
       "url": "https://nvd.nist.gov/"
     },
     "cna_identity": {
-      "ok": false,
-      "count": 246,
+      "ok": true,
+      "count": 250,
       "attempted": 250,
-      "failed": 1,
-      "noEvidence": 3,
-      "eligibleAtStart": 16660,
+      "failed": 0,
+      "noEvidence": 0,
+      "eligibleAtStart": 16445,
       "scope": "Bounded official CVE List identity enrichment",
       "url": "https://github.com/CVEProject/cvelistV5"
     },
@@ -120,18 +120,18 @@
     "identity_quality": {
       "ok": true,
       "scope": "Identity evidence coverage, not source availability",
-      "count": 42699,
-      "vendorIdentified": 26274,
-      "productIdentified": 27704,
+      "count": 42718,
+      "vendorIdentified": 26524,
+      "productIdentified": 27954,
       "structuredCPE": 7265,
-      "unknownIdentity": 16426
+      "unknownIdentity": 16195
     }
   },
   "storage": {
     "format": "gzip-v1",
-    "rawBytes": 97963964,
-    "rawSha256": "6cf562cdbdf692a75732b852000533932def2ceab9d3878f5a5e71801fbdc4bf",
-    "compressedBytes": 11773735,
-    "compressedSha256": "1cf9e0905848a7ff904b4a06eaba98adea463d4d0d31041b7d89cab9f73edaeb"
+    "rawBytes": 98065696,
+    "rawSha256": "c04698d569a1b9de76db7f5df6cfa07f468a2d4ecdd6036f46171ab914b2dd29",
+    "compressedBytes": 11775422,
+    "compressedSha256": "8c82cf831d295e1c0a95fe1d0e9e79b54a190fcd3312c808841e0d4f3c3831a6"
   }
 }
