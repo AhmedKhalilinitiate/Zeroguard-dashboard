@@ -167,6 +167,7 @@ async function requireFull(){
  return !!state.data;
 }
 function fetchData(manual=false){
+ if(manual)state.fullRequested=true;
  if(state.pending)return state.pending;
  const pending=loadData(manual);
  state.pending=pending;
@@ -270,6 +271,7 @@ function renderOverview(){
  const trending=records.filter(v=>number(v.epss)!==null&&v.epss>=.5);
  const ot=records.filter(v=>category(v)==="ot");
  const stats=$("stats");clear(stats);
+ if(!d){stats.append(empty("Loading verified overview…"));return;}
  append(stats,stat("Tracked CVEs",o?.active??records.length,"NVD + CISA KEV"),stat("Confirmed exploited",o?.kev??exploited.length,"CISA KEV","risk"),stat("Critical CVSS",o?.severity[0]??high.length,"CVSS 9.0–10.0","warning"),stat("High EPSS",o?.epssHigh??trending.length,"≥ 50% model probability","good"));
  const highest=$("priority-list");clear(highest);
  if(!(o?.active??records.length))highest.append(empty("No intelligence snapshot loaded."));
