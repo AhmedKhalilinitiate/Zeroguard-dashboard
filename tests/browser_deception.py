@@ -89,7 +89,8 @@ def verify(browser, width):
 
     goto("deception")
     page.wait_for_function("document.querySelector('#obs-feed').textContent.includes('snapshot ·')")
-    goto("search")
+    page.click("#global-search-open")
+    loc("#global-query").wait_for()
     page.fill("#global-query","CVE-2021-44228")
     page.click("#global-search-button")
     assert "CVE-2021-44228" in loc("#global-results").inner_text()
