@@ -34,7 +34,7 @@ async function upload(e){
  render();e.target.value="";
 }
 function add(){try{const name=$("asset-name").value.trim(),version=$("asset-version").value.trim(),host=$("asset-host").value.trim();if(!name)throw Error("Enter a product name.");if(assets.length>=api().MAX_ASSETS)throw Error("Asset limit reached.");cancelScan();assets.push({id:"manual-"+(assets.length+1),name,version,host,vendor:"",purl:"",cpe:"",criticality:"medium",exposure:"unknown"});result=null;feedback(assets.length+" assets in current workspace.");$("asset-name").value="";$("asset-version").value="";$("asset-host").value="";render();}catch(err){feedback(err.message);}}
-function run(){if(!assets.length){feedback("Import or add at least one asset.");return;}cancelScan();const token=scanGeneration,mode=$("asset-mode").value,options={discovery:mode==="discovery",otScreen:mode==="ot-screen"};result=null;render();
+function run(){if(!intelligenceDate){feedback("Complete verified intelligence is not loaded. Wait for verification or retry Refresh.");return;}if(!assets.length){feedback("Import or add at least one asset.");return;}cancelScan();const token=scanGeneration,mode=$("asset-mode").value,options={discovery:mode==="discovery",otScreen:mode==="ot-screen"};result=null;render();
  const finish=value=>{if(token!==scanGeneration)return;result=value;feedback("Assessed "+assets.length+" assets against "+currentCVEs.length+" loaded CVEs. Research leads are not confirmed exposure.");render();};
  if(typeof Worker==="undefined"){finish(api().scan(assets,currentCVEs,options));return;}
  feedback("Assessment running in background…");
@@ -146,6 +146,7 @@ $("ot-import-file").addEventListener("change",async event=>{
 function quickDiscovery(){
  const q=$("asset-quick-query").value.trim(),root=$("asset-quick-results");root.replaceChildren();
  if(q.length<3){root.append(el("div","Enter at least three characters to discover vendor CVEs.","empty"));return;}
+ if(!intelligenceDate){root.append(el("div","Complete verified intelligence is not loaded. Wait for verification or retry Refresh.","empty"));return;}
  const search=api().scan([{id:"vendor-lookup",name:q,version:"",vendor:""}],currentCVEs,{discovery:true});
  root.append(el("p",search.discovery+" matching CVE research leads for '"+q+"'. This is NOT proof your specific product/version is affected.","muted"));
  const wrap=el("div",undefined,"table-scroll"),table=el("table",undefined,"datatable");
