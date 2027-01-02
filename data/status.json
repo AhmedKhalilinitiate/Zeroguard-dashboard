@@ -126,5 +126,12 @@
       "structuredCPE": 7265,
       "unknownIdentity": 16426
     }
+  },
+  "storage": {
+    "format": "gzip-v1",
+    "rawBytes": 97963964,
+    "rawSha256": "6cf562cdbdf692a75732b852000533932def2ceab9d3878f5a5e71801fbdc4bf",
+    "compressedBytes": 11773735,
+    "compressedSha256": "1cf9e0905848a7ff904b4a06eaba98adea463d4d0d31041b7d89cab9f73edaeb"
   }
 }
