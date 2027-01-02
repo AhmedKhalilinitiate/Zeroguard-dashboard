@@ -116,7 +116,12 @@ class SnapshotStorageTests(unittest.TestCase):
         d,raw,status=self.canonical();s.materialize(self.p,publish=True)
         self.assertEqual((self.p/s.RAW).read_bytes(),raw)
         self.assertFalse((self.p/s.GZ).exists())
-        self.assertEqual(json.loads((self.p/s.STATUS).read_text()),status)
+        published=json.loads((self.p/s.STATUS).read_text())
+        self.assertEqual({k:v for k,v in published.items() if k!="overview"},status)
+        self.assertEqual(published["overview"]["active"],1)
+        self.assertEqual(published["overview"]["severity"],[0,0,0,0,1])
+        self.assertEqual(published["overview"]["rawSha256"],s.digest(raw))
+        self.assertEqual([v["id"] for v in published["overview"]["priority"]],["CVE-2026-1000"])
     def test_limits_and_duplicate_refused_without_overwrite(self):
         d,raw,status=self.canonical();before=(self.p/s.GZ).read_bytes()
         with patch.object(s,"MAX_GZIP",5):

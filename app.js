@@ -38,7 +38,7 @@ function kevActionPanel(v){
  details.append(sources);card.append(details);return card;
 }
 const $ = id => document.getElementById(id);
-const state = {data:null,view:"overview",filters:{},pages:{},busy:false,selected:null};
+const state = {data:null,overview:null,fullRequested:false,pending:null,view:"overview",filters:{},pages:{},busy:false,selected:null};
 let watchlist = new Set();
 try { watchlist = new Set(JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]")); } catch { watchlist = new Set(); }
 const safe = val => String(val ?? "");
@@ -57,7 +57,7 @@ function status(fresh,message){
   $("status-dot").className="dot "+(fresh?"good":"bad");
   $("status-name").textContent=message;
 }
-function newestDate(){return state.data?.generatedAt || "";}
+function newestDate(){return state.data?.generatedAt || state.overview?.generatedAt || "";}
 function freshness(){
  const t=Date.parse(newestDate());
  return Number.isFinite(t)?Date.now()-t:Infinity;
@@ -147,7 +147,33 @@ async function getSnapshot(manifest,signal){
  await verifiedBytes(raw,s.rawBytes,s.rawSha256,"Raw snapshot");
  return verifyGeneration(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw)),manifest);
 }
-async function fetchData(manual=false){
+const fullViews=new Set(["assets","deception","vulnerabilities","exploited","ot","advisories","iocs","emerging","bookmarks","health","search"]);
+function compactOverview(m){
+ const o=m.overview;
+ if(!o)return null; // Old publishing mode remains fully functional.
+ if(o.format!=="overview-v1"||o.generatedAt!==m.generatedAt||o.rawSha256!==m.storage?.rawSha256||
+  ![o.active,o.kev,o.epssHigh,...(o.severity||[])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=m.records)||
+  o.active>m.records||o.kev>o.active||o.epssHigh>o.active||!Array.isArray(o.severity)||o.severity.length!==5||
+  o.severity.reduce((a,b)=>a+b,0)!==o.active||!Array.isArray(o.priority)||o.priority.length!==Math.min(o.active,7)||
+  o.priority.some(v=>!v||typeof v!=="object"||!/^CVE-\d{4}-\d{4,}$/.test(v.id))||new Set(o.priority.map(v=>v.id)).size!==o.priority.length||
+  !Array.isArray(o.recent)||o.recent.length>5||o.recent.some(a=>!a||typeof a!=="object"))throw Error("Invalid overview generation");
+ return {...o,sources:m.sources};
+}
+async function requireFull(){
+ state.fullRequested=true;
+ if(state.data)return true;
+ if(state.pending)await state.pending;
+ if(!state.data)await fetchData();
+ return !!state.data;
+}
+function fetchData(manual=false){
+ if(manual)state.fullRequested=true;
+ if(state.pending)return state.pending;
+ const pending=loadData(manual);
+ state.pending=pending;
+ return pending.finally(()=>{if(state.pending===pending)state.pending=null;});
+}
+async function loadData(manual=false){
  if(state.busy)return;
  state.busy=true;$("refresh-button").disabled=true;
  if(manual)$("notice").textContent="";
@@ -159,6 +185,11 @@ async function fetchData(manual=false){
    const response=await fetch(STATUS_URL,{cache:"no-cache",signal:controller.signal});
    if(!response.ok)throw Error("Snapshot manifest HTTP "+response.status);
    manifest=validManifest(await response.json());
+   if(!state.data&&!state.fullRequested&&!fullViews.has(state.view)&&manifest.overview){
+    state.overview=compactOverview(manifest);render();reportSnapshot(state.overview);
+    document.dispatchEvent(new CustomEvent("zeroguard:overview",{detail:{generatedAt:state.overview.generatedAt,sources:state.overview.sources}}));
+    status(freshness()<12*3600000,"Overview "+(freshness()<12*3600000?"current":"outdated")+" · details on demand");return;
+   }
    if(!manual&&state.data&&manifest.generatedAt===state.data.generatedAt&&
       (manifest.storage?.rawSha256||null)===(state.snapshotDigest||null)){
     reportSnapshot(state.data);
@@ -166,12 +197,12 @@ async function fetchData(manual=false){
    }
    data=await getSnapshot(manifest,controller.signal);
   }finally{clearTimeout(timer);}
-  state.data=data;state.snapshotDigest=manifest.storage?.rawSha256||null;render();
+  state.data=data;state.overview=null;state.snapshotDigest=manifest.storage?.rawSha256||null;render();
   document.dispatchEvent(new CustomEvent("zeroguard:feed",{detail:{generatedAt:data.generatedAt,sources:data.sources,vulnerabilities:data.vulnerabilities.filter(v=>!v.nvdRejected&&(v.source||[]).length),allVulnerabilities:data.vulnerabilities}}));
   reportSnapshot(data);
  } catch(e){
   if(state.data){status(false,"Previously loaded · offline");$("notice").textContent="Could not retrieve a new snapshot: "+e.message+". Showing previously loaded data.";}
-  else {status(false,"Data unavailable");$("notice").textContent="Intelligence snapshot unavailable: "+e.message+". Check Source health or repository Actions.";render();}
+  else {status(false,state.overview?"Overview only · full evidence unavailable":"Data unavailable");$("notice").textContent="Intelligence snapshot unavailable: "+e.message+". Check Source health or repository Actions.";render();}
  } finally{state.busy=false;$("refresh-button").disabled=false;}
 }
 function priority(v){
@@ -218,6 +249,10 @@ function goto(view,{route=true,focus=true}={}){
  $("view-title").textContent=names[view]||"ZeroGuard";
  setMenu(false);
  if(view!=="overview")renderView(view);
+ if(fullViews.has(view)&&!state.data){
+  $("notice").textContent="Loading complete verified intelligence. Search, matching and export are unavailable until verification finishes.";
+  void requireFull();
+ }
  if(route){
    const url=new URL(location.href),before=url.href;
    if(view==="overview")url.searchParams.delete("view");else url.searchParams.set("view",view);
@@ -229,17 +264,19 @@ function stat(label,count,subtitle,color){
  const div=element("div","stat");append(div,element("label","",label),element("strong",color||"",count.toLocaleString("en-US")),element("small","",subtitle));return div;
 }
 function renderOverview(){
- const d=state.data;
- const records=d?.vulnerabilities||[];
+ const d=state.data||state.overview;
+ const o=state.data?null:state.overview;
+ const records=state.data?.vulnerabilities||[];
  const exploited=records.filter(v=>v.inKEV);
  const high=records.filter(v=>number(v.cvss)!==null&&v.cvss>=9);
  const trending=records.filter(v=>number(v.epss)!==null&&v.epss>=.5);
  const ot=records.filter(v=>category(v)==="ot");
  const stats=$("stats");clear(stats);
- append(stats,stat("Tracked CVEs",records.length,"NVD + CISA KEV"),stat("Confirmed exploited",exploited.length,"CISA KEV","risk"),stat("Critical CVSS",high.length,"CVSS 9.0–10.0","warning"),stat("High EPSS",trending.length,"≥ 50% model probability","good"));
+ if(!d){stats.append(empty("Loading verified overview…"));return;}
+ append(stats,stat("Tracked CVEs",o?.active??records.length,"NVD + CISA KEV"),stat("Confirmed exploited",o?.kev??exploited.length,"CISA KEV","risk"),stat("Critical CVSS",o?.severity[0]??high.length,"CVSS 9.0–10.0","warning"),stat("High EPSS",o?.epssHigh??trending.length,"≥ 50% model probability","good"));
  const highest=$("priority-list");clear(highest);
- if(!records.length)highest.append(empty("No intelligence snapshot loaded."));
- for(const v of priorityList(records).slice(0,7)){
+ if(!(o?.active??records.length))highest.append(empty("No intelligence snapshot loaded."));
+ for(const v of (o?.priority||priorityList(records).slice(0,7))){
   const row=element("div","compact-row");const a=element("div");const link=element("button","textbutton",v.id);link.addEventListener("click",()=>openDetail(v.id));
   append(a,link,element("small","",[manufacturerNames(v).join(", "),v.product].filter(Boolean).join(" · ")||"Open CVE evidence"));
   append(row,a,append(element("div"),badge("CVSS "+score(v.cvss),number(v.cvss)>=9?"red":""),element("small","",v.inKEV?"CISA KEV · EPSS "+probability(v.epss):"KEV not established · EPSS "+probability(v.epss))));
@@ -250,12 +287,12 @@ function renderOverview(){
  if(!sources.length)preview.append(empty("No source status yet."));
  for(const [name,val] of sources){const row=element("div","health-row");append(row,element("span","",name.replace("rss_","")),badge(val.partial?"Partial":val.ok?"Responded":"Failed",val.ok?"green":val.partial?"":"red"));preview.append(row);}
  const news=$("advisory-preview");clear(news);
- const recent=(d?.advisories?.length?d.advisories:d?.articles||[]).slice(0,5);
+ const recent=o?.recent||(d?.advisories?.length?d.advisories:d?.articles||[]).slice(0,5);
  if(!recent.length)news.append(empty("No current articles available."));
  for(const a of recent){const row=element("div","compact-row");const link=href(a.url);const title=element(link?"a":"span","",a.title);if(link){title.href=link;title.target="_blank";title.rel="noopener noreferrer";}append(row,append(element("div"),title,element("small","",a.source+" · "+date(a.date))));news.append(row);}
  const counts=[["Critical",records.filter(v=>number(v.cvss)!==null&&v.cvss>=9).length,"critical"],["High",records.filter(v=>number(v.cvss)!==null&&v.cvss>=7&&v.cvss<9).length,"high"],["Medium",records.filter(v=>number(v.cvss)!==null&&v.cvss>=4&&v.cvss<7).length,"medium"],["Low",records.filter(v=>number(v.cvss)!==null&&v.cvss<4).length,"low"],["Unscored",records.filter(v=>number(v.cvss)===null).length,""]];
  const chart=$("severity-chart");clear(chart);
- for(const [name,count,col] of counts){const row=element("div","chartrow");const track=element("div","track");const fill=element("div","fill "+col);fill.style.width=(records.length?Math.max(count/records.length*100,0):0)+"%";append(track,fill);append(row,element("span","",name),track,element("strong","",String(count)));chart.append(row);}
+ for(const [i,[name,n,col]] of counts.entries()){const count=o?.severity[i]??n;const row=element("div","chartrow");const track=element("div","track");const fill=element("div","fill "+col);fill.style.width=((o?.active??records.length)?Math.max(count/(o?.active??records.length)*100,0):0)+"%";append(track,fill);append(row,element("span","",name),track,element("strong","",String(count)));chart.append(row);}
 }
 function toolbar(scope){
  const bar=element("div","toolbar");
@@ -310,6 +347,7 @@ function renderTable(scope,rows,target){
  const foot=element("div","footbar");const buttons=element("div","pagebuttons");const prev=element("button","", "← Previous"),next=element("button","","Next →");prev.disabled=page===1;next.disabled=page*per>=filtered.length;prev.addEventListener("click",()=>{state.pages[scope]=page-1;renderView(scope);});next.addEventListener("click",()=>{state.pages[scope]=page+1;renderView(scope);});append(buttons,prev,next);append(foot,element("span","",filtered.length+" results · Page "+page+" of "+(Math.ceil(filtered.length/per)||1)),buttons);wrap.append(foot);el.append(wrap);
 }
 function openDetail(id){
+ if(!state.data){void requireFull().then(ok=>{if(ok)openDetail(id);});return;}
  const v=state.data?.vulnerabilities.find(row=>row.id===id);if(!v)return;
  const dialog=$("detail"),body=$("detail-body");clear(body);
  body.append(element("div","eyebrow","VULNERABILITY INTELLIGENCE"),element("h2","",v.id),element("p","muted",[manufacturerNames(v).join(", "),v.product].filter(Boolean).join(" · ")||"Source evidence"));
@@ -358,6 +396,11 @@ function renderHealth(){
  for(const [name,details] of Object.entries(d.sources)){const panel=element("div","panel spaced");append(panel,element("h3","",name),element("p",details.ok?"good":"risk",details.partial?"Collection incomplete":details.ok?"Collection successful":"Collection failed"),element("p","muted",details.error||""));if(details.count!==undefined)panel.append(element("p","muted",(details.collectorVersion===2?"Fetched entries this run (overlap possible): ":"Items: ")+details.count));if(details.totalResults!=null)panel.append(element("p","muted","Window progress: "+details.processed+" / "+details.totalResults));if(details.scope)panel.append(element("p","muted",details.scope));if(details.url&&href(details.url)){const a=element("a","", "Official source ↗");a.href=href(details.url);a.target="_blank";a.rel="noopener noreferrer";panel.append(a);}root.append(panel);}
 }
 function renderView(view){
+ if(!state.data&&fullViews.has(view)){
+  const targets={vulnerabilities:"vulnerability-table",exploited:"exploited-table",ot:"ot-table",advisories:"article-list",iocs:"ioc-list",emerging:"emerging-list",bookmarks:"watchlist-table",health:"health-list",search:"global-results"};
+  if(targets[view]){const root=$(targets[view]);clear(root);root.append(empty("Complete verified intelligence is not loaded yet. Wait for verification or retry Refresh."));}
+  return;
+ }
  const all=state.data?.vulnerabilities||[];
  if(view==="vulnerabilities")renderTable(view,all,"vulnerability-table");
  else if(view==="exploited")renderTable(view,all.filter(v=>v.inKEV),"exploited-table");
@@ -371,6 +414,7 @@ function renderView(view){
 }
 function render(){renderOverview();renderView(state.view);}
 function exportCSV(){
+ if(!state.data){void requireFull().then(ok=>{if(ok)exportCSV();});return;}
  const records=state.data?.vulnerabilities||[];if(!records.length)return;
  const columns=["id","vendor","product","affectedSystemLabel","affectedSystemCount","category","cvss","epss","inKEV","published","date","dueDate","actionStatus","action","kevAction","description"];
  function quoted(val){let s=String(val??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
@@ -406,6 +450,7 @@ function globalMatches(term,limit=100){
 }
 function renderGlobalSearch(){
  const root=$("global-results");clear(root);
+ if(!state.data){root.append(empty("Complete verified intelligence is not loaded yet. Wait for verification or retry Refresh."));return;}
  const input=$("global-query");const term=input.value.trim();
  if(!term){root.append(empty("Enter a keyword or product name to search all dashboard intelligence."));return;}
  const results=globalMatches(term);
@@ -431,6 +476,7 @@ $("global-search-button").addEventListener("click",doGlobalSearch);
 $("global-query").addEventListener("keydown",event=>{if(event.key==="Enter")doGlobalSearch();});
 document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();goto("search");$("global-query").focus();}});
 
+document.addEventListener("zeroguard:load-full",()=>{void requireFull();});
 document.addEventListener("zeroguard:open-cve",e=>{goto("vulnerabilities");openDetail(e.detail.id);});
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>goto(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{
@@ -454,6 +500,6 @@ function fromURL(){
 }
 window.addEventListener("popstate",fromURL);
 fromURL();
-fetchData();
+if(!state.pending)fetchData();
 setInterval(fetchData,POLL_INTERVAL);
 })();

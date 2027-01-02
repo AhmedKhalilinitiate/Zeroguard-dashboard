@@ -178,6 +178,28 @@ def migrate(directory):
         return prior.status
     return replace_pair(directory,prior.raw,prior.document,prior.status)
 
+
+def public_status(snapshot):
+    """Derived overview for the disposable Pages artifact; canonical status unchanged."""
+    doc=snapshot.document
+    def num(v):
+        return type(v) in (int,float) and __import__("math").isfinite(v)
+    rows=[v for v in doc["vulnerabilities"] if not v.get("nvdRejected") and v.get("source")]
+    def rank(v):
+        e,c=v.get("epss"),v.get("cvss")
+        return (50 if v.get("inKEV") is True else 0)+(e*20 if num(e) and 0<=e<=1 else 0)+(c*2 if num(c) and 0<=c<=10 else 0)
+    top=sorted(rows,key=lambda v:(rank(v), str(v.get("published") or v.get("displayDate") or v.get("date") or ""),v["id"]),reverse=True)[:7]
+    cols=("id","vendor","product","cvss","epss","inKEV","identityEvidence")
+    counts=[sum(num(v.get("cvss")) and pred(v["cvss"]) for v in rows) for pred in (lambda c:c>=9,lambda c:7<=c<9,lambda c:4<=c<7,lambda c:c<4)]
+    counts.append(sum(not num(v.get("cvss")) for v in rows))
+    overview={"format":"overview-v1","generatedAt":doc["generatedAt"],"rawSha256":digest(snapshot.raw),
+        "active":len(rows),"kev":sum(v.get("inKEV") is True for v in rows),
+        "epssHigh":sum(num(v.get("epss")) and v["epss"]>=.5 for v in rows),"severity":counts,
+        "priority":[{k:v[k] for k in cols if k in v} for v in top],
+        "recent":[{k:a[k] for k in ("url","title","source","date") if k in a} for a in (doc["advisories"] or doc["articles"])[:5]]}
+    assert sum(counts)==len(rows)
+    return {**snapshot.status,"overview":overview}
+
 def materialize(directory, publish=False):
     directory=Path(directory); prior=read(directory)
     if (directory/RAW).exists():
@@ -191,6 +213,9 @@ def materialize(directory, publish=False):
         # Only the disposable Pages checkout uses this mode. Public contract
         # remains raw JSON, and the repository contains only the gzip.
         (directory/GZ).unlink(missing_ok=True)
+        t=stage(directory, json.dumps(public_status(prior),ensure_ascii=False,indent=2).encode('utf-8'))
+        try: os.replace(t,directory/STATUS)
+        finally: t.unlink(missing_ok=True)
     return prior.status
 
 def main():

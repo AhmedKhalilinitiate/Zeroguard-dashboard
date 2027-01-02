@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -28,6 +29,10 @@ def read(name):
         sys.path.insert(0, str(Path('scripts').resolve()))
         from snapshot_store import read as read_snapshot
         body = read_snapshot(Path('data')).raw
+    elif path == "data/status.json":
+        sys.path.insert(0, str(Path("scripts").resolve()))
+        import snapshot_store as ss
+        body=json.dumps(ss.public_status(ss.read(Path("data"))),ensure_ascii=False,indent=2).encode("utf-8")
     else:
         body = Path(path).read_bytes()
     if "--live" in sys.argv:
@@ -59,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path.lstrip("/") or "index.html"
-        if path=="data/intelligence.json" and mode in ("gzip","badgzip"):
+        if path=="data/intelligence.json" and mode in ("gzip","badgzip","slowgzip"):
             return self.send_error(404)
         if path=="data/intelligence.json.gz" and mode=="raw":
             return self.send_error(404)
@@ -67,6 +72,9 @@ class Handler(BaseHTTPRequestHandler):
             errors.append(path)
             return self.send_error(404)
         body=cache[path]
+        if path=="data/intelligence.json.gz" and mode=="slowgzip":time.sleep(4)
+        if path=="data/status.json" and mode=="badOverview":
+            damaged=json.loads(body);damaged["overview"]["rawSha256"]="0"*64;body=json.dumps(damaged).encode()
         if path=="data/intelligence.json.gz" and mode=="badgzip":
             # Preserve size while corrupting payload. No verified raw fallback.
             body=body[:-1]+bytes([body[-1]^1])
@@ -100,6 +108,7 @@ def verify(browser, width, representation):
     page = ctx.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.set_default_timeout(12000)
+    t0=time.monotonic()
     page.goto(base)
     print("loaded",width,errors,flush=True)
     loc = page.locator
@@ -110,8 +119,17 @@ def verify(browser, width, representation):
         page.click(".nav[data-view="+name+"]")
         loc("#"+name).wait_for()
 
+    page.wait_for_function("document.querySelector(\x27#sync-pill\x27).textContent.includes(\x27details on demand\x27)")
+    assert not any("data/intelligence.json" in x for x in requests[start:]), requests[start:]
+    overview=loc("#stats").text_content()
+    top=loc("#priority-list").text_content()
+    print("Overview bytes",len(cache["data/status.json"]),"vs raw",len(cache["data/intelligence.json"]),"latency",round(time.monotonic()-t0,3),"heap",page.evaluate("performance.memory?.usedJSHeapSize||null"),flush=True)
+    full_start=time.monotonic()
     goto("deception")
     page.wait_for_function("document.querySelector('#obs-feed').textContent.includes('snapshot ·')")
+    assert loc("#stats").text_content()==overview, (overview,loc("#stats").text_content())
+    assert loc("#priority-list").text_content()==top, (top,loc("#priority-list").text_content())
+    print("Full load latency",round(time.monotonic()-full_start,3),"heap",page.evaluate("performance.memory?.usedJSHeapSize||null"),flush=True)
     page.click("#global-search-open")
     loc("#global-query").wait_for()
     page.fill("#global-query","CVE-2021-44228")
@@ -220,5 +238,34 @@ with sync_playwright() as engine:
     for representation in ("gzip","raw"):
         for width in (1440, 390):
             verify(browser, width, representation)
+    mode="gzip"
+    start=len(requests)
+    context=browser.new_context(viewport={"width":390,"height":850},service_workers="block")
+    page=context.new_page();context.route("**/*",serve)
+    page.goto(base+"?view=academy")
+    page.wait_for_function("document.querySelector('#sync-pill').textContent.includes('details on demand')")
+    assert not any("data/intelligence.json" in x for x in requests[start:])
+    context.close()
+    mode="badOverview"
+    start=len(requests)
+    context=browser.new_context(service_workers="block")
+    page=context.new_page();context.route("**/*",serve);page.goto(base)
+    page.wait_for_function("document.querySelector('#notice').textContent.includes('Invalid overview generation')")
+    assert "Data unavailable" in page.locator("#sync-pill").inner_text()
+    assert not any("data/intelligence.json" in x for x in requests[start:])
+    context.close()
+    mode="slowgzip"
+    context=browser.new_context(viewport={"width":390,"height":850},service_workers="block")
+    page=context.new_page();context.route("**/*",serve)
+    page.goto(base+"?view=assets",wait_until="domcontentloaded")
+    page.locator("#asset-quick-query").fill("fortinet")
+    page.click("#asset-quick-button")
+    assert "not loaded" in page.locator("#asset-quick-results").inner_text()
+    assert "Not loaded" in page.locator("#asset-stats").inner_text()
+    page.click("#asset-export")
+    assert "before exporting" in page.locator("#asset-feedback").inner_text()
+    page.wait_for_function("document.querySelector('#sync-pill').textContent.includes('Snapshot current')",timeout=60000)
+    assert "Not loaded" not in page.locator("#asset-stats").inner_text()
+    context.close();mode="gzip"
     browser.close()
 print("Verified", len(cache), "resources", "Pages" if "--live" in sys.argv else "local")
