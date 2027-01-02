@@ -1,0 +1,17 @@
+name: Overview public production acceptance
+on:
+  push:
+    branches: [research/overview-public-20270102]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.54.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python research/overview_public.py
