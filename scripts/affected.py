@@ -133,10 +133,19 @@ def finalize(record):
     else:
         vendors=sorted({x["vendor"] for x in current if usable(x.get("vendor"))},key=str.casefold)
         products=sorted({x.get("product") or x["name"] for x in current if usable(x.get("product") or x["name"])},key=str.casefold)
-        record["vendor"]=(vendors[0] if len(vendors)==1 else "Multiple vendors" if vendors else "")
+        # kev() refreshes the explicit CISA manufacturer before finalization.
+        # A generic KEV product does not invalidate that manufacturer. Keep it
+        # only when structured evidence supplies no manufacturer; never label
+        # individual vendorless product rows as belonging to the KEV vendor.
+        kev_vendor = short(record.get("vendor")) if record.get("inKEV") and usable(record.get("vendor")) else ""
+        manufacturer_only = bool(kev_vendor and not vendors)
+        record["vendor"]=(vendors[0] if len(vendors)==1 else "Multiple vendors" if vendors else kev_vendor)
         record["product"]=(products[0] if len(products)==1 else "Multiple affected products" if products else "")
-        record["identityEvidence"]={"status":"structured source evidence" if vendors else "product evidence only" if products else "source identity unavailable",
-            "source":", ".join(sorted({x["source"] for x in current})),
+        sources={x["source"] for x in current}
+        if manufacturer_only:
+            sources.add("CISA KEV")
+        record["identityEvidence"]={"status":"KEV manufacturer; product scope requires review" if manufacturer_only else "structured source evidence" if vendors else "product evidence only" if products else "source identity unavailable",
+            "source":", ".join(sorted(sources)),
             "vendor":record["vendor"],"product":record["product"],"vendors":vendors,"products":products}
     return record
 
