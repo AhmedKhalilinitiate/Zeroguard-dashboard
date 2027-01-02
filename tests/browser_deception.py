@@ -28,6 +28,10 @@ def read(name):
         sys.path.insert(0, str(Path('scripts').resolve()))
         from snapshot_store import read as read_snapshot
         body = read_snapshot(Path('data')).raw
+    elif path == "data/status.json":
+        sys.path.insert(0, str(Path("scripts").resolve()))
+        import snapshot_store as ss
+        body=json.dumps(ss.public_status(ss.read(Path("data"))),ensure_ascii=False,indent=2).encode("utf-8")
     else:
         body = Path(path).read_bytes()
     if "--live" in sys.argv:
@@ -110,8 +114,14 @@ def verify(browser, width, representation):
         page.click(".nav[data-view="+name+"]")
         loc("#"+name).wait_for()
 
+    page.wait_for_function("document.querySelector(\x27#sync-pill\x27).textContent.includes(\x27details on demand\x27)")
+    assert not any("data/intelligence.json" in x for x in requests[start:]), requests[start:]
+    overview=loc("#stats").text_content()
+    top=loc("#priority-list").inner_text()
+    print("Overview bytes",len(cache["data/status.json"]),"vs raw",len(cache["data/intelligence.json"]),flush=True)
     goto("deception")
     page.wait_for_function("document.querySelector('#obs-feed').textContent.includes('snapshot ·')")
+    assert loc("#stats").text_content()==overview and loc("#priority-list").inner_text()==top
     page.click("#global-search-open")
     loc("#global-query").wait_for()
     page.fill("#global-query","CVE-2021-44228")
