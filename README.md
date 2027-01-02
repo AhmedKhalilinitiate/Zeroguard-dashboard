@@ -17,7 +17,7 @@ A responsive, source-attributed, security intelligence dashboard that updates **
 - **IOC intelligence:** URLhaus's public recent malicious URL feed. Dangerous URLs are rendered as inert text rather than clickable links.
 - **Web UI:** KPI overview, top risk prioritization, live source freshness and health, searchable/paginated CVE tables, filtering/sorting, CVE detail with evidence links, local bookmarks, CSV export, responsive mobile navigation.
 - **Unscored stays unscored:** no fabricated CVSS, EPSS, ATT&CK, zero-day status, actor attribution or patch deployment claims.
-- **Scheduled updates:** `.github/workflows/update-intelligence.yml` runs **every six hours** plus manual dispatch. The browser fetches the published snapshot every 15 minutes while open.
+- **Scheduled updates:** `.github/workflows/update-intelligence.yml` runs **every two hours** plus manual dispatch. The browser fetches the published snapshot every 15 minutes while open.
 
 
 ## Asset exposure assessment (v7)
@@ -146,8 +146,8 @@ node tests/advanced_academy.browser.test.cjs
 
 1. In GitHub **Settings → Pages**, select **GitHub Actions** as the build/deployment source.
 2. The existing `Deploy ZeroGuard to GitHub Pages` workflow deploys `main` on every push.
-3. Under **Actions → Update verified threat intelligence**, select **Run workflow** to generate the initial snapshot immediately; subsequent refreshes are scheduled every six hours.
-4. Actions needs **Read and write permissions** for `GITHUB_TOKEN` to commit `data/intelligence.json` and `data/status.json`. On protected branches, the collector's push may be blocked; configure an approved automation branch/PR flow instead.
+3. Under **Actions → Update verified threat intelligence**, select **Run workflow** to generate the initial snapshot immediately; subsequent refreshes are scheduled every two hours.
+4. Actions needs **Read and write permissions** for `GITHUB_TOKEN` to commit `data/intelligence.json.gz` and `data/status.json`. On protected branches, the collector's push may be blocked; configure an approved automation branch/PR flow instead.
 5. Open the deployed GitHub Pages URL. Until the first successful ingestion, the UI gives a clear unavailable-data message instead of inventing sample results.
 
 All feeds use public HTTPS endpoints. **No API credentials are required**, but source availability and NVD rate limits affect how much enrichment is available.
@@ -160,10 +160,11 @@ python scripts/ingest.py
 python scripts/validate.py
 node tests/integrity.test.cjs
 node tests/app.test.cjs
+python scripts/snapshot_store.py materialize  # local legacy URL; don't commit raw file
 python -m http.server 8080
 ```
 
-Then open `http://localhost:8080`. A scheduled snapshot is committed at `data/intelligence.json`; the data collector needs internet access. The front end uses plain HTML/CSS/JS with **no frontend runtime dependencies**.
+Then open `http://localhost:8080`. The compressed canonical snapshot is committed at `data/intelligence.json.gz`. Pages verifies and reconstructs the original bytes at the unchanged public `data/intelligence.json` URL; the data collector needs internet access. The front end uses plain HTML/CSS/JS with **no frontend runtime dependencies**.
 
 ## Architecture
 
@@ -176,7 +177,8 @@ GitHub Actions (every 6h)
        └── abuse.ch URLhaus recent CSV
                  ↓
         Validated JSON snapshot
-          data/intelligence.json
+          data/intelligence.json.gz (tracked)
+          data/intelligence.json (verified Pages output)
                  ↓
          GitHub Pages static site
           index.html + styles.css + app.js
@@ -184,7 +186,7 @@ GitHub Actions (every 6h)
        Browser (polls every 15 min)
 ```
 
-**Data quality:** A failed required KEV retrieval exits without overwriting the last snapshot. Optional source failures are recorded in `sources`. NVD CVSS and EPSS enrichment from the prior snapshot may persist after a failed update; these are the latest *successfully retrieved* values, not automatically current. Previously collected CVEs are retained; historical point-in-time snapshots and a full NVD backfill are not provided. NVD collection is bounded to four pages of 250 per run, resumes a fixed modified-date window from a persisted cursor, and reports incomplete windows explicitly. Upstream changes during offset pagination may still affect coverage. Rejected CVEs and records without remaining source evidence are excluded from active views. Advisory revisions are reconciled only when retrieved; historical withdrawals outside connected feed windows may be missed. No complete coverage or exhaustive applicability claim is made.
+**Data quality:** A failed required KEV retrieval exits without overwriting the last snapshot. Optional source failures are recorded in `sources`. NVD CVSS and EPSS enrichment from the prior snapshot may persist after a failed update; these are the latest *successfully retrieved* values, not automatically current. Previously collected CVEs are retained; historical point-in-time snapshots and a full NVD backfill are not provided. NVD collection is bounded to 40 requests per normal run (up to 100 during catch-up), resumes a fixed modified-date window from a persisted cursor, and reports incomplete windows explicitly. Upstream changes during offset pagination may still affect coverage. Rejected CVEs and records without remaining source evidence are excluded from active views. Advisory revisions are reconciled only when retrieved; historical withdrawals outside connected feed windows may be missed. No complete coverage or exhaustive applicability claim is made.
 
 **Zero-day evidence:** Headlines that contain “zero-day” are labeled *reported mentions*. No headline is treated as proof of zero-day exploitation. KEV membership confirms exploitation, not when exploitation started relative to patch availability.
 

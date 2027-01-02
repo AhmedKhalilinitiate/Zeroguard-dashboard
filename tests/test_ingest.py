@@ -54,7 +54,8 @@ class NvdCatchUpTests(unittest.TestCase):
         end = ingest.datetime.fromisoformat(now or self.END).replace(tzinfo=ingest.timezone.utc)
         with TemporaryDirectory() as t:
             data = Path(t)
-            (data/"intelligence.json").write_text(json.dumps({"sources":{"nvd":previous}}))
+            from snapshot_store import write_document
+            write_document(data, {"schema":1,"generatedAt":"2026-12-01T00:00:00Z","sources":{"nvd":previous},"vulnerabilities":[],"articles":[],"advisories":[],"reports":[],"indicators":[]})
             with patch.object(ingest,"NOW",end),patch.object(ingest,"DATA",data),patch.object(ingest,"fetch",fetch), \
                  patch.object(ingest.time,"sleep") as sleep, patch.object(ingest.time,"monotonic",side_effect=clock or (lambda: 0)), \
                  patch.dict(ingest.os.environ,{"NVD_MAX_PAGES":str(max_requests),"NVD_WINDOW_HOURS":"12",

@@ -26,6 +26,13 @@ jobs:
           # Feed commits made with GITHUB_TOKEN do not launch push workflows.
           # Read current validated main after serialized Pages admission.
           ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify and materialize legacy public snapshot (checkout only)
+        run: |
+          python scripts/validate.py
+          python scripts/snapshot_store.py publish
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
