@@ -38,7 +38,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Select unique artifact for this build attempt
         id: artifact_name
-        run: echo "name=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+        run: echo "name=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.artifact_name.outputs.name }}
