@@ -155,8 +155,8 @@ function compactOverview(m){
   ![o.active,o.kev,o.epssHigh,...(o.severity||[])].every(x=>Number.isSafeInteger(x)&&x>=0&&x<=m.records)||
   o.active>m.records||o.kev>o.active||o.epssHigh>o.active||!Array.isArray(o.severity)||o.severity.length!==5||
   o.severity.reduce((a,b)=>a+b,0)!==o.active||!Array.isArray(o.priority)||o.priority.length!==Math.min(o.active,7)||
-  o.priority.some(v=>!/^CVE-\d{4}-\d{4,}$/.test(v.id))||new Set(o.priority.map(v=>v.id)).size!==o.priority.length||
-  !Array.isArray(o.recent)||o.recent.length>5)throw Error("Invalid overview generation");
+  o.priority.some(v=>!v||typeof v!=="object"||!/^CVE-\d{4}-\d{4,}$/.test(v.id))||new Set(o.priority.map(v=>v.id)).size!==o.priority.length||
+  !Array.isArray(o.recent)||o.recent.length>5||o.recent.some(a=>!a||typeof a!=="object"))throw Error("Invalid overview generation");
  return {...o,sources:m.sources};
 }
 async function requireFull(){
@@ -187,6 +187,7 @@ async function loadData(manual=false){
    manifest=validManifest(await response.json());
    if(!state.data&&!state.fullRequested&&!fullViews.has(state.view)&&manifest.overview){
     state.overview=compactOverview(manifest);render();reportSnapshot(state.overview);
+    document.dispatchEvent(new CustomEvent("zeroguard:overview",{detail:{generatedAt:state.overview.generatedAt,sources:state.overview.sources}}));
     status(freshness()<12*3600000,"Overview "+(freshness()<12*3600000?"current":"outdated")+" · details on demand");return;
    }
    if(!manual&&state.data&&manifest.generatedAt===state.data.generatedAt&&
@@ -475,6 +476,7 @@ $("global-search-button").addEventListener("click",doGlobalSearch);
 $("global-query").addEventListener("keydown",event=>{if(event.key==="Enter")doGlobalSearch();});
 document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();goto("search");$("global-query").focus();}});
 
+document.addEventListener("zeroguard:load-full",()=>{void requireFull();});
 document.addEventListener("zeroguard:open-cve",e=>{goto("vulnerabilities");openDetail(e.detail.id);});
 document.querySelectorAll(".nav").forEach(b=>b.addEventListener("click",()=>goto(b.dataset.view)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{
