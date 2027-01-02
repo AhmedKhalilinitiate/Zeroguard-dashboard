@@ -10,7 +10,7 @@ const api=()=>window.ZeroGuardMatcher;
 function feedback(message){$("asset-feedback").textContent=message;}
 function csvCell(value){let s=String(value??"");if(/^[\s]*[=+@\-]|^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
 function download(name,body){const url=URL.createObjectURL(new Blob([body],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function setVulnerabilities(items,generatedAt){if(generatedAt&&generatedAt===intelligenceDate)return;currentCVEs=Array.isArray(items)?items:[];intelligenceDate=generatedAt||"";if(assets.length)run();}
+function setVulnerabilities(items,generatedAt){if(generatedAt&&generatedAt===intelligenceDate)return;currentCVEs=Array.isArray(items)?items:[];intelligenceDate=generatedAt||"";if(assets.length)run();else render();}
 async function upload(e){
  const files=Array.from(e.target.files||[]);if(!files.length)return;
  const imported=[];const errors=[];
