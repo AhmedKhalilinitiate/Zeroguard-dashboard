@@ -64,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path.lstrip("/") or "index.html"
-        if path=="data/intelligence.json" and mode in ("gzip","badgzip"):
+        if path=="data/intelligence.json" and mode in ("gzip","badgzip","slowgzip"):
             return self.send_error(404)
         if path=="data/intelligence.json.gz" and mode=="raw":
             return self.send_error(404)
@@ -72,6 +72,7 @@ class Handler(BaseHTTPRequestHandler):
             errors.append(path)
             return self.send_error(404)
         body=cache[path]
+        if path=="data/intelligence.json.gz" and mode=="slowgzip":time.sleep(4)
         if path=="data/status.json" and mode=="badOverview":
             damaged=json.loads(body);damaged["overview"]["rawSha256"]="0"*64;body=json.dumps(damaged).encode()
         if path=="data/intelligence.json.gz" and mode=="badgzip":
@@ -251,6 +252,19 @@ with sync_playwright() as engine:
     page.wait_for_function("document.querySelector('#notice').textContent.includes('Invalid overview generation')")
     assert "Data unavailable" in page.locator("#sync-pill").inner_text()
     assert not any("data/intelligence.json" in x for x in requests[start:])
+    context.close()
+    mode="slowgzip"
+    context=browser.new_context(viewport={"width":390,"height":850},service_workers="block")
+    page=context.new_page();context.route("**/*",serve)
+    page.goto(base+"?view=assets",wait_until="domcontentloaded")
+    page.locator("#asset-quick-query").fill("fortinet")
+    page.click("#asset-quick-button")
+    assert "not loaded" in page.locator("#asset-quick-results").inner_text()
+    assert "Not loaded" in page.locator("#asset-stats").inner_text()
+    page.click("#asset-export")
+    assert "before exporting" in page.locator("#asset-feedback").inner_text()
+    page.wait_for_function("document.querySelector('#sync-pill').textContent.includes('Snapshot current')",timeout=60000)
+    assert "Not loaded" not in page.locator("#asset-stats").inner_text()
     context.close();mode="gzip"
     browser.close()
 print("Verified", len(cache), "resources", "Pages" if "--live" in sys.argv else "local")
