@@ -2,6 +2,7 @@
 (() => {
 "use strict";
 const DATA_URL = "data/intelligence.json";
+const GZIP_URL = "data/intelligence.json.gz";
 const STATUS_URL = "data/status.json";
 const POLL_INTERVAL = 15 * 60 * 1000;
 const WATCHLIST_KEY = "zg_watchlist_v6";
@@ -75,34 +76,102 @@ function reportSnapshot(data){
   const unavailable=Object.entries(data.sources).filter(([key,val])=>key!=="rss"&&!val.ok).map(([key])=>key);
   $("notice").textContent=hours>=12?"Warning: snapshot is "+Math.floor(hours)+" hours old. Source health may show why.":unavailable.length?"Partial refresh: unavailable feeds: "+unavailable.join(", ")+". Existing enrichment may be older than the snapshot.":"";
 }
+function validManifest(m){
+ if(!m||!Number.isFinite(Date.parse(m.generatedAt)))throw Error("Invalid snapshot manifest");
+ if(m.storage){
+  const s=m.storage, sha=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
+  if(s.format!=="gzip-v1"||!Number.isSafeInteger(s.rawBytes)||s.rawBytes<=0||s.rawBytes>700*1024*1024||
+     !Number.isSafeInteger(s.compressedBytes)||s.compressedBytes<=0||s.compressedBytes>=90*1024*1024||
+     !sha(s.rawSha256)||!sha(s.compressedSha256)||!Number.isSafeInteger(m.records)||m.records<0||!m.sources)
+   throw Error("Invalid compressed snapshot manifest");
+ }
+ return m;
+}
+async function verifiedBytes(bytes,size,expected,label){
+ if(bytes.byteLength!==size)throw Error(label+" size mismatch");
+ if(!globalThis.crypto?.subtle)throw Error("Snapshot verification requires secure browser cryptography");
+ const digest=await crypto.subtle.digest("SHA-256",bytes);
+ const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+ if(hex!==expected)throw Error(label+" SHA-256 mismatch");
+ return bytes;
+}
+async function decompressBounded(bytes,size){
+ const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+ const result=new Uint8Array(size);let offset=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   if(offset+value.byteLength>size)throw Error("Snapshot expands beyond verified size");
+   result.set(value,offset);offset+=value.byteLength;
+  }
+ }finally{await reader.cancel().catch(()=>{});}
+ if(offset!==size)throw Error("Decompressed snapshot size mismatch");
+ return result;
+}
+function verifyGeneration(doc,manifest){
+ if(doc.generatedAt!==manifest.generatedAt)throw Error("Snapshot generation mismatch");
+ if(Number.isSafeInteger(manifest.records)&&doc.vulnerabilities?.length!==manifest.records)throw Error("Snapshot count mismatch");
+ if(manifest.sources&&JSON.stringify(doc.sources)!==JSON.stringify(manifest.sources))throw Error("Snapshot source metadata mismatch");
+ return verify(doc);
+}
+async function getSnapshot(manifest,signal){
+ const options={cache:"no-cache",signal};
+ const s=manifest.storage;
+ if(!s){
+  const res=await fetch(DATA_URL,options);
+  if(!res.ok)throw Error("HTTP "+res.status);
+  return verifyGeneration(await res.json(),manifest);
+ }
+ let raw;
+ let fallback=false;
+ if(typeof DecompressionStream!=="undefined"){
+  const gz=await fetch(GZIP_URL,options);
+  if(gz.status===404||gz.status===410)fallback=true; // Custom Pages artifact can omit compressed file.
+  else{
+   if(!gz.ok)throw Error("Compressed snapshot HTTP "+gz.status);
+   const bytes=new Uint8Array(await gz.arrayBuffer());
+   // A hosting layer may transparently decode Content-Encoding: gzip.
+   if(bytes.byteLength===s.rawBytes&&bytes[0]===123)raw=await verifiedBytes(bytes,s.rawBytes,s.rawSha256,"Decoded snapshot");
+   else{
+    await verifiedBytes(bytes,s.compressedBytes,s.compressedSha256,"Compressed snapshot");
+    raw=await decompressBounded(bytes,s.rawBytes);
+   }
+  }
+ }else fallback=true; // Older browsers can still consume verified raw where available.
+ if(fallback){
+  const res=await fetch(DATA_URL,options);
+  if(!res.ok)throw Error("Verified raw snapshot unavailable (HTTP "+res.status+")");
+  raw=new Uint8Array(await res.arrayBuffer());
+ }
+ await verifiedBytes(raw,s.rawBytes,s.rawSha256,"Raw snapshot");
+ return verifyGeneration(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw)),manifest);
+}
 async function fetchData(manual=false){
  if(state.busy)return;
  state.busy=true;$("refresh-button").disabled=true;
  if(manual)$("notice").textContent="";
  try{
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
-  let data;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),60000);
+  let data,manifest;
   try{
-   if(!manual && state.data){
-    // Revalidate metadata first; do not transfer the unchanged full snapshot.
-    try{
-     const manifest=await fetch(STATUS_URL,{cache:"no-cache",signal:controller.signal});
-     if(manifest.ok && (await manifest.json()).generatedAt===state.data.generatedAt){
-      reportSnapshot(state.data);
-      return;
-     }
-    }catch(err){if(controller.signal.aborted)throw err;}
+   const response=await fetch(STATUS_URL,{cache:"no-cache",signal:controller.signal});
+   if(!response.ok)throw Error("Snapshot manifest HTTP "+response.status);
+   manifest=validManifest(await response.json());
+   if(!manual&&state.data&&manifest.generatedAt===state.data.generatedAt&&
+      (manifest.storage?.rawSha256||null)===(state.snapshotDigest||null)){
+    reportSnapshot(state.data);
+    return;
    }
-   const res=await fetch(DATA_URL,{cache:"no-cache",signal:controller.signal});
-   if(!res.ok)throw Error("HTTP "+res.status);
-   data=verify(await res.json());
+   data=await getSnapshot(manifest,controller.signal);
   }finally{clearTimeout(timer);}
-  state.data=data;render();
+  state.data=data;state.snapshotDigest=manifest.storage?.rawSha256||null;render();
   document.dispatchEvent(new CustomEvent("zeroguard:feed",{detail:{generatedAt:data.generatedAt,sources:data.sources,vulnerabilities:data.vulnerabilities.filter(v=>!v.nvdRejected&&(v.source||[]).length),allVulnerabilities:data.vulnerabilities}}));
   reportSnapshot(data);
  } catch(e){
   if(state.data){status(false,"Previously loaded · offline");$("notice").textContent="Could not retrieve a new snapshot: "+e.message+". Showing previously loaded data.";}
-  else {status(false,"Data unavailable");$("notice").textContent="Intelligence snapshot unavailable. GitHub Actions must complete the first ingestion. Check Source health or repository Actions.";render();}
+  else {status(false,"Data unavailable");$("notice").textContent="Intelligence snapshot unavailable: "+e.message+". Check Source health or repository Actions.";render();}
  } finally{state.busy=false;$("refresh-button").disabled=false;}
 }
 function priority(v){

@@ -1,5 +1,5 @@
 /* ZeroGuard Academy offline app shell. No threat-intel feeds or private inventory are cached. */
-const CACHE="zeroguard-academy-shell-v14";
+const CACHE="zeroguard-academy-shell-v15";
 const SHELL=[
  "./","./index.html","./styles.css","./academy.css",
  "./deception.css","./deception.js","./deception-lab.js","./deception-ui.js","./sim/ethernet.js","./sim/engine.js",
