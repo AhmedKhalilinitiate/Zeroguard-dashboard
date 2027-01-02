@@ -149,6 +149,8 @@ def kev(records):
     for cid, old in records.items():
         if cid not in active and old.get("inKEV"):
             old.update(inKEV=False, exploitedKnown=False, kevAction="", kevAgencyLinks=[], dueDate="", ransomwareUse="")
+            old.pop("kevIdentity",None)
+            old.pop("_kevIdentity",None)
             old["source"] = [x for x in old.get("source", []) if x != "CISA KEV"]
             old["affectedSystems"] = [x for x in old.get("affectedSystems", []) if x.get("source") != "CISA KEV"]
     for v in data["vulnerabilities"]:
@@ -158,6 +160,7 @@ def kev(records):
         records[cid] = {
             **old, "id": cid, "vendor": str(v.get("vendorProject") or ""),
             "product": str(v.get("product") or ""),
+            "_kevIdentity": {"vendor":str(v.get("vendorProject") or ""), "product":str(v.get("product") or "")},
             "description": str(v.get("shortDescription") or old.get("description") or "")[:1200],
             "kevAction": str(v.get("requiredAction") or "")[:1500],
             "kevAgencyLinks": list(dict.fromkeys(u.rstrip(".,;)") for u in re.findall(r"https://(?:www\.)?cisa\.gov/[^\s<>\"']+", str(v.get("notes") or ""))))[:4],

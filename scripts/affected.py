@@ -108,35 +108,62 @@ def csaf_affected(vulnerability, product_names, source, url, product_vendors=Non
                             "source":source,"url":url,"vendor":(product_vendors or {}).get(pid, "")})
     return clean_entries(results)
 
+def usable_identity(value):
+    return short(value).lower() not in ("","unknown","unspecified","not identified","*","-","multiple products","multiple affected products","multiple vendors","various")
+
 def finalize(record):
     current=clean_entries(record.get("affectedSystems"))
-    # KEV product families are source claims, although exact versions might not be provided.
-    if record.get("inKEV") and record.get("product"):
-        vendor=short(record.get("vendor"))
-        product=short(record.get("product"))
-        generic=("unknown","unspecified","multiple products","various","")
-        if product.lower() not in generic and vendor.lower() != product.lower():
-            name=(vendor+" "+product).strip()
-        else:name=product
-        if name.lower() not in generic:
+    # Fresh ingestion explicitly supplies the source identity. Finalization is
+    # idempotent: never reuse a derived product label as an official KEV claim.
+    raw=record.pop("_kevIdentity", None)
+    prior=record.get("identityEvidence") or {}
+    if record.get("inKEV"):
+        if not isinstance(raw,dict):
+            raw=record.get("kevIdentity")
+        if not isinstance(raw,dict):
+            if prior.get("status")=="KEV product family" and prior.get("source")=="CISA KEV":
+                raw={"vendor":prior.get("vendor"),"product":prior.get("product")}
+            elif not prior:
+                raw={"vendor":record.get("vendor"),"product":record.get("product")}
+            else:
+                raw={}
+        vendor=short(raw.get("vendor"))
+        product=short(raw.get("product"))
+        # Only persist raw provenance for ambiguous claims; concrete families
+        # already carry their explicit source identity in identityEvidence.
+        if usable_identity(product) and usable_identity(vendor):
+            record.pop("kevIdentity",None)
+        elif vendor or product:
+            record["kevIdentity"]={"vendor":vendor,"product":product}
+        else:
+            record.pop("kevIdentity",None)
+        if usable_identity(product):
+            name=(vendor+" "+product).strip() if usable_identity(vendor) and vendor.lower()!=product.lower() else product
             current=combine(current,[{"name":name,"version":"Affected versions not specified in KEV",
                            "source":"CISA KEV",
                            "url":"https://www.cisa.gov/known-exploited-vulnerabilities-catalog"}])
+    else:
+        vendor=product=""
+        record.pop("kevIdentity",None)
     record["affectedSystems"]=current
     record["affectedSystemLabel"]=current[0]["name"] if current else UNKNOWN
     record["affectedSystemCount"]=len(current)
-    # Recompute presentation identity from current evidence; never split a legacy
-    # combined label into a guessed manufacturer and product.
-    usable=lambda x: short(x).lower() not in ("","unknown","unspecified","not identified","*","-","multiple products","various")
-    if record.get("inKEV") and usable(record.get("vendor")) and usable(record.get("product")):
-        record["identityEvidence"]={"status":"KEV product family","source":"CISA KEV","vendor":record["vendor"],"product":record["product"]}
+    usable=usable_identity
+    if record.get("inKEV") and usable(vendor) and usable(product):
+        record.update(vendor=vendor,product=product)
+        record["identityEvidence"]={"status":"KEV product family","source":"CISA KEV","vendor":vendor,"product":product}
     else:
         vendors=sorted({x["vendor"] for x in current if usable(x.get("vendor"))},key=str.casefold)
         products=sorted({x.get("product") or x["name"] for x in current if usable(x.get("product") or x["name"])},key=str.casefold)
-        record["vendor"]=(vendors[0] if len(vendors)==1 else "Multiple vendors" if vendors else "")
+        kev_vendor=vendor if record.get("inKEV") and usable(vendor) else ""
+        manufacturer_only=bool(kev_vendor and not vendors)
+        record["vendor"]=(vendors[0] if len(vendors)==1 else "Multiple vendors" if vendors else kev_vendor)
         record["product"]=(products[0] if len(products)==1 else "Multiple affected products" if products else "")
-        record["identityEvidence"]={"status":"structured source evidence" if vendors else "product evidence only" if products else "source identity unavailable",
-            "source":", ".join(sorted({x["source"] for x in current})),
+        sources={x["source"] for x in current}
+        if manufacturer_only:
+            sources.add("CISA KEV")
+        record["identityEvidence"]={"status":"KEV manufacturer; product scope requires review" if manufacturer_only else "structured source evidence" if vendors else "product evidence only" if products else "source identity unavailable",
+            "source":", ".join(sorted(sources)),
             "vendor":record["vendor"],"product":record["product"],"vendors":vendors,"products":products}
     return record
 
