@@ -346,8 +346,8 @@ function renderTable(scope,rows,target){
  table.append(tbody);scroll.append(table);wrap.append(scroll);
  const foot=element("div","footbar");const buttons=element("div","pagebuttons");const prev=element("button","", "← Previous"),next=element("button","","Next →");prev.disabled=page===1;next.disabled=page*per>=filtered.length;prev.addEventListener("click",()=>{state.pages[scope]=page-1;renderView(scope);});next.addEventListener("click",()=>{state.pages[scope]=page+1;renderView(scope);});append(buttons,prev,next);append(foot,element("span","",filtered.length+" results · Page "+page+" of "+(Math.ceil(filtered.length/per)||1)),buttons);wrap.append(foot);el.append(wrap);
 }
-async function openDetail(id){
- if(!await requireFull())return;
+function openDetail(id){
+ if(!state.data){void requireFull().then(ok=>{if(ok)openDetail(id);});return;}
  const v=state.data?.vulnerabilities.find(row=>row.id===id);if(!v)return;
  const dialog=$("detail"),body=$("detail-body");clear(body);
  body.append(element("div","eyebrow","VULNERABILITY INTELLIGENCE"),element("h2","",v.id),element("p","muted",[manufacturerNames(v).join(", "),v.product].filter(Boolean).join(" · ")||"Source evidence"));
@@ -413,8 +413,8 @@ function renderView(view){
  else if(view==="search")renderGlobalSearch();
 }
 function render(){renderOverview();renderView(state.view);}
-async function exportCSV(){
- if(!await requireFull())return;
+function exportCSV(){
+ if(!state.data){void requireFull().then(ok=>{if(ok)exportCSV();});return;}
  const records=state.data?.vulnerabilities||[];if(!records.length)return;
  const columns=["id","vendor","product","affectedSystemLabel","affectedSystemCount","category","cvss","epss","inKEV","published","date","dueDate","actionStatus","action","kevAction","description"];
  function quoted(val){let s=String(val??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
