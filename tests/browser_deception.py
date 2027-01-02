@@ -95,8 +95,8 @@ def verify(browser, width):
     page.click("#global-search-button")
     assert "CVE-2021-44228" in loc("#global-results").inner_text()
     goto("vulnerabilities")
-    loc("#vulnerabilities-table input[type=search]").fill("CVE-2021-44228")
-    page.wait_for_function("document.querySelector('#vulnerabilities-table').textContent.includes('CVE-2021-44228')")
+    loc("#vulnerability-table input[type=search]").fill("CVE-2021-44228")
+    page.wait_for_function("document.querySelector('#vulnerability-table').textContent.includes('CVE-2021-44228')")
     if width==1440:
         with page.expect_download() as event:
             page.click("#export-button")
