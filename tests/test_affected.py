@@ -97,6 +97,12 @@ class AffectedTests(unittest.TestCase):
   import copy
   before=copy.deepcopy(r)
   self.assertEqual(affected.finalize(r),before)
+ def test_fresh_empty_kev_claim_removes_stale_raw_identity(self):
+  r=affected.finalize({"inKEV":True,"kevIdentity":{"vendor":"Apple","product":"Multiple Products"},
+   "_kevIdentity":{"vendor":"","product":""},"identityEvidence":{"status":"KEV manufacturer; product scope requires review","source":"CISA KEV"}})
+  self.assertNotIn("kevIdentity",r)
+  self.assertEqual(r["vendor"],"")
+  self.assertEqual(r["product"],"")
  def test_source_identity_and_cpe_preserved(self):
   cpe="cpe:2.3:a:fortinet:fortios:*:*:*:*:*:*:*:*"
   rows=affected.nvd_configurations([{"nodes":[{"cpeMatch":[{"vulnerable":True,"criteria":cpe}]}]}],"CVE-2026-1234")
