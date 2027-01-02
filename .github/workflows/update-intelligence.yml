@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          # After serialized admission, collect from the latest validated generation.
+          ref: main
           persist-credentials: true
       - uses: actions/setup-python@v6
         with:
