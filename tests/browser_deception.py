@@ -122,12 +122,13 @@ def verify(browser, width, representation):
     page.wait_for_function("document.querySelector(\x27#sync-pill\x27).textContent.includes(\x27details on demand\x27)")
     assert not any("data/intelligence.json" in x for x in requests[start:]), requests[start:]
     overview=loc("#stats").text_content()
-    top=loc("#priority-list").inner_text()
+    top=loc("#priority-list").text_content()
     print("Overview bytes",len(cache["data/status.json"]),"vs raw",len(cache["data/intelligence.json"]),"latency",round(time.monotonic()-t0,3),"heap",page.evaluate("performance.memory?.usedJSHeapSize||null"),flush=True)
     full_start=time.monotonic()
     goto("deception")
     page.wait_for_function("document.querySelector('#obs-feed').textContent.includes('snapshot ·')")
-    assert loc("#stats").text_content()==overview and loc("#priority-list").inner_text()==top
+    assert loc("#stats").text_content()==overview, (overview,loc("#stats").text_content())
+    assert loc("#priority-list").text_content()==top, (top,loc("#priority-list").text_content())
     print("Full load latency",round(time.monotonic()-full_start,3),"heap",page.evaluate("performance.memory?.usedJSHeapSize||null"),flush=True)
     page.click("#global-search-open")
     loc("#global-query").wait_for()
