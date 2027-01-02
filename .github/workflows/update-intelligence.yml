@@ -45,11 +45,19 @@ jobs:
         run: |
           git config user.name "zeroguard-feed-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/intelligence.json data/status.json
+          # Never let an obsolete collector rebase and reintroduce a raw snapshot
+          # after a format migration, or replace a newer validated generation.
+          parent=$(git rev-parse HEAD)
+          git fetch origin main
+          test "$parent" = "$(git rev-parse origin/main)" || { echo "Main changed during collection; retain last published generation and retry from current main."; exit 1; }
+          git add -- data/intelligence.json.gz data/status.json
+          if git ls-files --error-unmatch data/intelligence.json >/dev/null 2>&1; then
+            git add -u -- data/intelligence.json
+          fi
+          test ! -e data/intelligence.json
+          test -f data/intelligence.json.gz
           if ! git diff --cached --quiet; then
             git commit -m "data: refresh verified threat intelligence"
-            git fetch origin main
-            git rebase origin/main
             git push origin HEAD:main
           fi
   deploy:

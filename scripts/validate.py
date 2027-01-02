@@ -3,11 +3,12 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-p=Path(__file__).resolve().parents[1]/"data/intelligence.json"
-if not p.exists():
+import snapshot_store
+snapshot=snapshot_store.read(Path(__file__).resolve().parents[1]/"data", allow_missing=True)
+if snapshot is None:
     print("No snapshot checked in yet; initial scheduled refresh will create one.")
     raise SystemExit(0)
-data=json.loads(p.read_text(encoding="utf-8"))
+data=snapshot.document
 assert data["schema"]==1
 assert datetime.fromisoformat(data["generatedAt"].replace("Z","+00:00")).tzinfo
 assert isinstance(data["vulnerabilities"],list) and len(data["vulnerabilities"])>=100

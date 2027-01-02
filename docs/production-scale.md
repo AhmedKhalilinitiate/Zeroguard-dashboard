@@ -8,7 +8,15 @@ A single read-only HTTPS download of the published intelligence snapshot (03:02 
 
 The [GitHub Pages bandwidth budget](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) is a **soft 100 GB/month**, not a concurrency guarantee. At the observed transfer size this is roughly 28,400 full snapshot downloads before any other static traffic. For example, 1,000 concurrent cold opens would request about 3.5 GB total, not counting other assets. Do not interpret this arithmetic as a tested traffic rating.
 
-## This release
+## Repository storage bridge (January 2, 2027)
+
+The measured legacy file at base 4a69941a was 97,963,964 raw bytes, leaving 6,893,636 bytes below GitHub's 100 MiB hard file limit. The canonical repository now uses deterministic gzip with a raw/compressed SHA-256 and byte count in `data/status.json`. The existing public `data/intelligence.json` URL and schema are unchanged; Pages reconstructs the exact legacy bytes in a disposable checkout. No records are pruned, including rejected/inactive records and all ancillary intelligence sections.
+
+`scripts/snapshot_store.py` validates both formats during migration; a missing, corrupt or inconsistent canonical gzip/status pair fails closed even if raw exists. Local materialization is ignored by Git; never force-add it. A staged write failure cannot pass collector validation, and the Git commit is the publication transaction. The writer refuses to replace a newer main generation instead of rebasing stale data. A 50 MiB compressed-size warning and 90 MiB hard safety ceiling leave headroom below the repository limit; 700 MiB raw safety ceiling preserves room in the Pages artifact. This is not a traffic optimization: the public JSON transfer, parsing cost and future Pages/CDN limits still require the sharded architecture below.
+
+**Safe rollback:** do not roll back to a pre-compression collector/Pages build. Restore a previously verified gzip/status pair on a compatibility-capable build; if reverting the storage architecture, first materialize and validate a complete legacy snapshot under 100 MiB, then coordinate writer and Pages changes atomically. Never use stale raw fallback.
+
+## Prior scalability release
 
 - Automatic polls check published status first. Identical snapshot timestamps return without transferring or reparsing the full index. Changed timestamps fetch a revalidated snapshot; a failed refresh preserves the old dataset and reports the failure. Startup and explicit refresh still request the full snapshot once.
 - NVD source drift triggers a smaller oldest-first verification window with the unprocessed end retained. Completed subwindows and prior verified progress survive failures. Final success still depends on reconciling the pending window; equal-count upstream substitutions cannot be ruled out by offset-based scans alone.

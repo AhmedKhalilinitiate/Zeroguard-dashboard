@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import ipaddress
 import csaf
 import affected
+import snapshot_store
 import io
 import json
 import os
@@ -126,14 +127,11 @@ def normalize_nvd(raw):
         "affectedSystems": affected.nvd_configurations(c.get("configurations"),cid)
     }
 
-def load_previous():
-    path = DATA / "intelligence.json"
-    if not path.exists(): return {}
-    try:
-        previous = json.loads(path.read_text(encoding="utf-8"))
-        return {v["id"]: v for v in previous.get("vulnerabilities", []) if CVE.fullmatch(v.get("id",""))}
-    except (OSError, json.JSONDecodeError, KeyError):
-        return {}
+def load_previous(snapshot=None):
+    if snapshot is None:
+        prior = snapshot_store.read(DATA, allow_missing=True)
+        snapshot = prior.document if prior else {}
+    return {v["id"]: v for v in snapshot.get("vulnerabilities", [])}
 
 def kev(records):
     url = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
@@ -178,7 +176,7 @@ def kev(records):
     STATS["kev"] = {"ok": True, "count": len(data["vulnerabilities"]), "url": url}
     return len(data["vulnerabilities"])
 
-def nvd(records):
+def nvd(records, snapshot=None):
     """Read small inclusive modified-time slices and advance only verified coverage."""
     base = "https://services.nvd.nist.gov/rest/json/cves/2.0"
     days = max(1, min(int(os.getenv("NVD_DAYS", "7")), 90))
@@ -201,11 +199,10 @@ def nvd(records):
         except ValueError:
             return None
 
-    previous = {}
-    try:
-        previous = json.loads((DATA / "intelligence.json").read_text(encoding="utf-8")).get("sources", {}).get("nvd") or {}
-    except (OSError, ValueError):
-        pass
+    if snapshot is None:
+        prior = snapshot_store.read(DATA, allow_missing=True)
+        snapshot = prior.document if prior else {}
+    previous = snapshot.get("sources", {}).get("nvd") or {}
     cursor = previous.get("cursor") or {}
     completed = parse(previous.get("completedThrough"))
     origin = parse(previous.get("coverageStart")) or parse(cursor.get("start")) or completed or now - timedelta(days=days)
@@ -658,7 +655,10 @@ def reports_from_news(articles):
     return reports[:80]
 
 def main():
-    previous = load_previous()
+    # Validate the prior generation before fetching anything; never reset on corrupt storage.
+    prior = snapshot_store.read(DATA, allow_missing=True)
+    previous_snapshot = prior.document if prior else {}
+    previous = load_previous(previous_snapshot)
     # Preserve previously sourced non-KEV CVEs. The previous implementation
     # removed all of them on EVERY refresh, making new disclosures disappear.
     # Retain previously collected records; this is not a full historical backfill.
@@ -671,7 +671,7 @@ def main():
         print("FATAL: official KEV unavailable; existing checked-in data preserved:",e,file=sys.stderr)
         sys.exit(2)
     try:
-        nvd(records)
+        nvd(records, previous_snapshot)
     except Exception as e:
         STATS["nvd"] = {"ok":False, "error":str(e)[:180]}
         print("NVD unavailable:",e, file=sys.stderr)
@@ -723,13 +723,9 @@ def main():
         print("IPsum unavailable:",e,file=sys.stderr)
     # Never wipe existing IOCs on a temporary source outage; mark cached clearly.
     if not indicators:
-        try:
-            snapshot=json.loads((DATA/"intelligence.json").read_text(encoding="utf-8"))
-            indicators=snapshot.get("indicators") or []
-            if indicators: STATS["ioc_cache"]={"ok":True,"count":len(indicators),
-                "scope":"Previous snapshot, age/freshness unknown until next successful IOC ingest"}
-        except (OSError,ValueError):
-            pass
+        indicators=previous_snapshot.get("indicators") or []
+        if indicators: STATS["ioc_cache"]={"ok":True,"count":len(indicators),
+            "scope":"Previous snapshot, age/freshness unknown until next successful IOC ingest"}
 
     for v in records.values():
         # CVE publication date differs from the date CISA added an older CVE to KEV.
@@ -752,10 +748,7 @@ def main():
               "sources": STATS, "vulnerabilities": sorted_rows,
               "articles": articles[:230], "advisories": advisories[:100],
               "reports": reports[:200], "indicators": indicators}
-    temp = DATA / "intelligence.tmp"
-    temp.write_text(json.dumps(output, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
-    temp.replace(DATA / "intelligence.json")
-    (DATA / "status.json").write_text(json.dumps({"generatedAt":generated, "records":len(sorted_rows), "sources":STATS},indent=2),encoding="utf-8")
+    snapshot_store.write_document(DATA, output)
     print(json.dumps({"generatedAt":generated, "vulnerabilities":len(sorted_rows),
                       "news":len(articles), "icsAdvisories":len(advisories),
                       "indicators":len(indicators), "sources":STATS},indent=2))

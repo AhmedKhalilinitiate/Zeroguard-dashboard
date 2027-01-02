@@ -2,6 +2,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 import json
+import csv
 import mimetypes
 import os
 import re
@@ -21,7 +22,12 @@ cache = {}
 
 def read(name):
     path = urlsplit(name).path or "index.html"
-    body = Path(path).read_bytes()
+    if path == 'data/intelligence.json':
+        sys.path.insert(0, str(Path('scripts').resolve()))
+        from snapshot_store import read as read_snapshot
+        body = read_snapshot(Path('data')).raw
+    else:
+        body = Path(path).read_bytes()
     if "--live" in sys.argv:
         data = subprocess.check_output(["curl", "--retry", "2", "--max-time", "120", "-fsSL", HOME + name])
         assert body == data, path
@@ -83,6 +89,21 @@ def verify(browser, width):
 
     goto("deception")
     page.wait_for_function("document.querySelector('#obs-feed').textContent.includes('snapshot ·')")
+    goto("search")
+    page.fill("#global-query","CVE-2021-44228")
+    page.click("#global-search-button")
+    assert "CVE-2021-44228" in loc("#global-results").inner_text()
+    goto("vulnerabilities")
+    loc("#vulnerabilities-table input[type=search]").fill("CVE-2021-44228")
+    page.wait_for_function("document.querySelector('#vulnerabilities-table').textContent.includes('CVE-2021-44228')")
+    if width==1440:
+        with page.expect_download() as event:
+            page.click("#export-button")
+        with open(event.value.path(),encoding="utf-8",newline="") as f:
+            exported={row["id"] for row in csv.DictReader(f)}
+        full=json.loads(cache["data/intelligence.json"])
+        assert exported=={row["id"] for row in full["vulnerabilities"] if not row.get("nvdRejected") and row.get("source")}
+    goto("deception")
     page.click("#obs-example")
     assert "CISA KEV listed" in loc("#obs-list").inner_text()
     assert "Assets not assessed" in loc("#obs-list").inner_text()
@@ -93,6 +114,15 @@ def verify(browser, width):
     page.click("#asset-add")
     page.click("#asset-scan")
     page.wait_for_function("document.querySelector('#obs-list').textContent.includes('version matches')")
+    with page.expect_download() as event:
+        page.click("#asset-export")
+    assert "CVE-2021-44228" in Path(event.value.path()).read_text(encoding="utf-8")
+    with page.expect_download() as event:
+        page.click("#ot-export-package")
+    package=json.loads(Path(event.value.path()).read_text(encoding="utf-8"))
+    assert package["zeroguardOTAssessment"]==1
+    assert package["intelligenceGeneratedAt"]==json.loads(cache["data/intelligence.json"])["generatedAt"]
+    assert len(package["assets"])==1 and package["assets"][0]["host"]=="private-host.invalid"
     goto("deception")
     assert "private-host" not in loc("#deception").inner_text()
     before = len(requests)
