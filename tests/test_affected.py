@@ -74,6 +74,29 @@ class AffectedTests(unittest.TestCase):
   r=affected.finalize({"vendor":"Apple","product":"Multiple Products","inKEV":True,"affectedSystems":[{"name":"Different product","vendor":"Other","product":"Product","source":"CVE CNA"}]})
   self.assertEqual(r["vendor"],"Other")
   self.assertEqual(r["identityEvidence"]["vendors"],["Other"])
+ def test_generic_kev_finalization_is_idempotent(self):
+  import copy
+  r=affected.finalize({"vendor":"Apple","product":"Multiple Products","inKEV":True,
+   "affectedSystems":[{"name":"apple macos","source":"NVD CPE"}]})
+  before=copy.deepcopy(r)
+  self.assertEqual(affected.finalize(r),before)
+  self.assertEqual(r["kevIdentity"],{"vendor":"Apple","product":"Multiple Products"})
+  self.assertFalse(any(x["source"]=="CISA KEV" for x in r["affectedSystems"]))
+ def test_cached_aggregate_labels_cannot_create_new_claim(self):
+  r=affected.finalize({"vendor":"Multiple vendors","product":"Multiple affected products","inKEV":True,
+   "identityEvidence":{"status":"structured source evidence","source":"NVD CPE"}})
+  self.assertEqual(r["affectedSystems"],[])
+  self.assertEqual(r["vendor"],"")
+  self.assertEqual(r["product"],"")
+ def test_fresh_kev_identity_overrides_stale_generic_claim(self):
+  r=affected.finalize({"inKEV":True,"vendor":"Apple","product":"Multiple Products","kevIdentity":{"vendor":"Apple","product":"Multiple Products"},
+   "_kevIdentity":{"vendor":"Apple","product":"macOS"},"identityEvidence":{"status":"KEV manufacturer; product scope requires review","source":"CISA KEV"}})
+  self.assertEqual(r["product"],"macOS")
+  self.assertNotIn("kevIdentity",r)
+  self.assertNotIn("_kevIdentity",r)
+  import copy
+  before=copy.deepcopy(r)
+  self.assertEqual(affected.finalize(r),before)
  def test_source_identity_and_cpe_preserved(self):
   cpe="cpe:2.3:a:fortinet:fortios:*:*:*:*:*:*:*:*"
   rows=affected.nvd_configurations([{"nodes":[{"cpeMatch":[{"vulnerable":True,"criteria":cpe}]}]}],"CVE-2026-1234")
