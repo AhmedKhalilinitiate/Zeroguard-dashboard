@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.artifact_name.outputs.name }}
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
@@ -34,8 +36,12 @@ jobs:
           python scripts/validate.py
           python scripts/snapshot_store.py publish
       - uses: actions/configure-pages@v5
+      - name: Select unique artifact for this build attempt
+        id: artifact_name
+        run: echo "name=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ steps.artifact_name.outputs.name }}
           path: '.'
 
   deploy:
@@ -50,3 +56,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          # Use the build job output, even if only deploy is rerun later.
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
